@@ -1,0 +1,87 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+
+% Lab-inspired high-contrast academic palette with crisp black borders
+\definecolor{cGold}{RGB}{196,144,12}
+\definecolor{cOrange}{RGB}{204,92,16}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cRed}{RGB}{192,32,32}
+\definecolor{cBlue}{RGB}{32,96,172}
+\definecolor{cNavy}{RGB}{24,54,104}
+\definecolor{cPurple}{RGB}{112,56,156}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.45cm},
+    height=4.9cm,
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    title style={font=\footnotesize\bfseries, yshift=2pt},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    enlarge x limits=0.22,
+]
+
+% Panel (a): Hardware SHA-256 vs Software SHA3-256
+\nextgroupplot[
+    width=6.0cm,
+    ybar=4pt,
+    bar width=14pt,
+    ymin=0, ymax=1750,
+    ytick={0,400,800,1200,1600},
+    ylabel={Throughput (MB/s)},
+    xlabel={Buffer Size},
+    symbolic x coords={4KB,64KB,1MB},
+    xtick=data,
+    title={(a) RPi~5 Hash HW Asymmetry},
+    legend style={at={(0.5,1.25)}, anchor=south, legend columns=2, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=6pt}},
+    legend image code/.code={\draw[#1, line width=0.6pt] (0cm,-0.08cm) rectangle (0.22cm,0.12cm);},
+]
+\addplot[fill=cGreen, draw=black, line width=0.7pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
+    table[x=size, y=sha256_mean, y error=sha256_std, col sep=comma] {../data/exp1_hash.csv};
+\addplot[fill=cOrange, draw=black, line width=0.7pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
+    table[x=size, y=sha3_mean, y error=sha3_std, col sep=comma] {../data/exp1_hash.csv};
+\legend{SHA-256 (HW \texttt{sha2}), SHA3-256 (SW)}
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:4KB, 1360) {4.37$\times$};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:64KB, 1575) {4.97$\times$};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:1MB, 1595) {5.02$\times$};
+
+% Panel (b): Signature Verify Latency across all 8 schemes
+\nextgroupplot[
+    width=8.2cm,
+    ybar,
+    bar width=12pt,
+    ymin=0, ymax=1800,
+    ytick={0,400,800,1200,1600},
+    ylabel={Verify Latency ($\mu$s)},
+    xlabel={Signature Scheme (Size Shown Above Bar)},
+    symbolic x coords={ECDSA,RSA,ML-44,ML-65,ML-87,SLH-s,SLH-f,Hybrid},
+    xtick=data,
+    xticklabel style={rotate=20, anchor=east, font=\scriptsize\bfseries},
+    enlarge x limits=0.09,
+    title={(b) Signature Verify Latency \& Footprint (Cortex-A76)},
+]
+\addplot[fill=cBlue!85, draw=black, line width=0.7pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
+    table[x=short, y=ver_us, y error=ver_std, col sep=comma] {../data/exp1_sigs.csv};
+\node[font=\tiny\bfseries] at (axis cs:ECDSA, 300) {72~B};
+\node[font=\tiny\bfseries] at (axis cs:RSA,   210) {256~B};
+\node[font=\tiny\bfseries] at (axis cs:ML-44, 325) {2.4~KB};
+\node[font=\tiny\bfseries] at (axis cs:ML-65, 440) {3.3~KB};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:ML-87, 625) {4.6~KB};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:SLH-s, 650) {7.9~KB};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:SLH-f, 1660) {17.1~KB};
+\node[font=\tiny\bfseries] at (axis cs:Hybrid, 695) {3.4~KB};
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

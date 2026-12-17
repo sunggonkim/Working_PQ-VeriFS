@@ -1,0 +1,26 @@
+# Build artifacts & compiled binaries
+*.o
+PQ-veriFS/pqverifs
+PQ-veriFS/test_pqverifs
+PQ-veriFS/bench_suite
+PQ-veriFS/bench_rigorous
+PQ-veriFS/benchmarks/bench_rigorous
+
+# LaTeX intermediate files (keep compiled PDFs and TikZ sources)
+Paper-veriFS/*.aux
+Paper-veriFS/*.log
+Paper-veriFS/*.out
+Paper-veriFS/*.bbl
+Paper-veriFS/*.blg
+Paper-veriFS/*.fls
+Paper-veriFS/*.fdb_latexmk
+Paper-veriFS/*.synctex.gz
+Paper-veriFS/tikz_src/*.aux
+Paper-veriFS/tikz_src/*.log
+Paper-veriFS/tikz_src/*.pdf
+
+# Temporary experiment mounts / OS clutter
+.pqverifs_*
+*.img
+.DS_Store
+__pycache__/

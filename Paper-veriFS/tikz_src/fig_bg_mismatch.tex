@@ -1,0 +1,67 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{cBlue}{RGB}{32,96,168}
+\definecolor{cGreen}{RGB}{34,124,84}
+\definecolor{cRed}{RGB}{184,42,42}
+\definecolor{cOrange}{RGB}{204,102,20}
+\definecolor{bgBlue}{RGB}{235,243,252}
+\definecolor{bgRed}{RGB}{253,238,238}
+\definecolor{bgOrange}{RGB}{254,244,230}
+\definecolor{bgGray}{RGB}{245,246,248}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\footnotesize,
+    box/.style={draw=black!80, line width=0.7pt, rounded corners=1.5pt, align=center, inner sep=5pt},
+    arr/.style={-{Stealth[length=5pt,width=4pt]}, line width=0.8pt, draw=black!80},
+    darr/.style={-{Stealth[length=5pt,width=4pt]}, line width=0.8pt, dashed, draw=cRed},
+    badge/.style={circle, fill=cRed, text=white, font=\tiny\bfseries, inner sep=1.2pt, minimum size=11.5pt}
+]
+
+% Left: Legacy Kernel Path
+\node[box, fill=bgBlue, minimum width=3.3cm, minimum height=1.05cm] (app) at (0, 3.85)
+    {\textbf{Edge App / Container}\\\scriptsize\texttt{open()}, \texttt{execve()}, \texttt{mmap()}};
+
+\node[box, fill=bgGray, minimum width=3.3cm, minimum height=1.25cm] (ima) at (0, 1.95)
+    {\textbf{Linux IMA / EVM}\\\scriptsize\texttt{integrity\_iint\_cache}\\\scriptsize(coupled to VFS inode)};
+
+\node[box, fill=bgRed, draw=cRed, minimum width=3.3cm, minimum height=1.10cm] (shrink) at (0, 0.0)
+    {\textbf{\color{cRed}VFS Inode Shrinker}\\\scriptsize Edge RAM Pressure\\\scriptsize Evicts \texttt{iint} State!};
+
+% Middle: CPU Crypto Asymmetry & Eviction Storm
+\node[box, fill=bgOrange, draw=cOrange, minimum width=4.6cm, minimum height=1.55cm] (cpu) at (4.9, 2.95)
+    {\textbf{ARM Cortex-A76 (RPi 5)}\\\scriptsize HW \texttt{sha2}: SHA-256 = \textbf{1,461~MB/s}\\\scriptsize No \texttt{sha3}: SW SHA-3 = \textbf{291~MB/s} (\textbf{5.0$\times$ gap})\\\scriptsize Per-file ML-DSA-87 verify: \textbf{510~$\mu$s}};
+
+\node[box, fill=bgRed, draw=cRed, minimum width=4.6cm, minimum height=1.35cm] (storm) at (4.9, 0.50)
+    {\textbf{\color{cRed}Mismatch \#3: Eviction Storm}\\\scriptsize Evicted inode $\Rightarrow$ re-read \texttt{xattr}\\\scriptsize + full ML-DSA / SLH-DSA re-verify\\\scriptsize(up to 2,909 re-verifies @ 97\% pressure)};
+
+% Right: ext4 / F2FS Flash xattr Breakdown
+\node[box, fill=bgGray, minimum width=4.8cm, minimum height=1.10cm] (inode) at (10.6, 3.85)
+    {\textbf{256~B \texttt{ext4} Inode (Default)}\\\scriptsize Core inode ($\approx$160~B) + Inline \texttt{xattr} ($\approx$96~B)\\\scriptsize\color{cRed}\textbf{Overflows for all PQC (2.4--17.1~KB)}};
+
+\node[box, fill=bgRed, draw=cRed, minimum width=4.8cm, minimum height=1.25cm] (extblk) at (10.6, 1.95)
+    {\textbf{\color{cRed}Mismatch \#2: 4~KB External Block}\\\scriptsize ML-DSA-44/65: +4~KB random block/file\\\scriptsize\textbf{ML-DSA-87 / SLH-DSA / IMA+EVM:}\\\scriptsize\textbf{\color{cRed}100\% \texttt{ENOSPC} Failure (\texttt{errno 28})}};
+
+\node[box, fill=bgOrange, draw=cOrange, minimum width=4.8cm, minimum height=1.25cm] (eainode) at (10.6, 0.0)
+    {\textbf{\texttt{ext4 ea\_inode} Fallback}\\\scriptsize +1 hidden inode + 2$\times$4~KB blocks / file\\\scriptsize High entropy $\Rightarrow$ 0\% dedup, 25.8~MB WAF\\\scriptsize (\texttt{F2FS} lacks \texttt{ea\_inode} entirely)};
+
+% Badges cleanly anchored to top-left corners
+\node[badge] at (cpu.north west) {1};
+\node[badge] at (extblk.north west) {2};
+\node[badge] at (storm.north west) {3};
+
+% Clean Arrows
+\draw[arr] (app) -- (ima);
+\draw[darr] (shrink) -- (ima) node[midway, right, font=\scriptsize, color=cRed]{Evicts};
+\draw[arr] (ima.east) -- ++(0.45,0) |- (cpu.west);
+\draw[darr] (shrink.east) -- ++(0.45,0) |- (storm.west);
+\draw[darr] (storm.north) -- (cpu.south) node[midway, right, font=\scriptsize, color=cRed]{Re-verify};
+\draw[arr] (cpu.east) -- ++(0.45,0) |- (inode.west);
+\draw[arr] (inode) -- (extblk) node[midway, right, font=\scriptsize]{Spills};
+\draw[darr] (extblk) -- (eainode) node[midway, right, font=\scriptsize, color=cRed]{If \texttt{ea\_inode}};
+
+\end{tikzpicture}
+\end{document}

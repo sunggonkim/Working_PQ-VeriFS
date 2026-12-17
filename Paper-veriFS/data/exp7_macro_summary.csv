@@ -1,0 +1,2 @@
+nfiles,total_mb,van_cold_ms,van_cold_std,ima_cold_ms,ima_cold_std,pq_cold_ms,pq_cold_std,pq_warm_ms,cold_speedup,ima0_fps,pq0_fps,gain0,ima75_fps,pq75_fps,gain75
+256,19.67,329.26,69.83,567.33,32.21,346.06,50.70,0.41,1.64,1469.0,12165.0,8.28,6594.8,46136.6,7.00

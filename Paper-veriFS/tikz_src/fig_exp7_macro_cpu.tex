@@ -1,0 +1,91 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+
+\definecolor{cGray}{RGB}{120,126,134}
+\definecolor{cRed}{RGB}{192,32,32}
+\definecolor{cBlue}{RGB}{32,96,172}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cOrange}{RGB}{204,92,16}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.55cm},
+    height=5.0cm,
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    title style={font=\footnotesize\bfseries, yshift=2pt},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+]
+
+% Panel (a): REAL microSD Cold-Start Macro-Benchmark (256 RPi OS files = 19.67 MB, 3 trials)
+\nextgroupplot[
+    width=6.8cm,
+    ybar,
+    bar width=20pt,
+    bar shift=0pt,
+    ymin=0, ymax=700,
+    ytick={0,150,300,450,600},
+    ylabel={Cold Startup Time (ms)},
+    xlabel={256 Real RPi~OS Files (19.67~MiB, \texttt{dio=1}, 10 Trials)},
+    symbolic x coords={Vanilla,PQC-IMA,PQVF-Cold,PQVF-Warm},
+    xticklabels={Vanilla,PQC-IMA,\shortstack{PQVF\\(Cold)},\shortstack{PQVF\\(ERVC)}},
+    xtick={Vanilla,PQC-IMA,PQVF-Cold,PQVF-Warm},
+    enlarge x limits=0.18,
+    title={(a) Physical microSD Cold-Start (ML-DSA-87)},
+]
+\addplot[fill=cGray,  draw=black, line width=0.7pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
+    coordinates {(Vanilla, 329.26) +- (0, 69.83)};
+\addplot[fill=cRed,   draw=black, line width=0.7pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
+    coordinates {(PQC-IMA, 567.33) +- (0, 32.21)};
+\addplot[fill=cBlue,  draw=black, line width=0.7pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
+    coordinates {(PQVF-Cold, 346.06) +- (0, 50.70)};
+\addplot[fill=cGreen, draw=black, line width=0.7pt]
+    coordinates {(PQVF-Warm, 0.41)};
+
+\node[font=\tiny\bfseries, fill=white, inner sep=0.8pt] at (axis cs:Vanilla,   432) {329~ms};
+\node[font=\tiny\bfseries, text=cRed, fill=white, inner sep=0.8pt] at (axis cs:PQC-IMA,   635) {567~ms};
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.8pt] at (axis cs:PQVF-Cold, 432) {346~ms (\textbf{1.64$\times$})};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:PQVF-Warm, 40) {0.41~ms};
+
+% Panel (b): FAIR SYMMETRIC Sustained Throughput (BOTH 0%-Cache AND 75%-Cache!)
+\nextgroupplot[
+    width=7.2cm,
+    ybar=4pt,
+    bar width=18pt,
+    ymin=0, ymax=56,
+    ytick={0,12,24,36,48},
+    ylabel={Throughput (k files / s)},
+    xlabel={Symmetric Cache Policy (Identical for Both)},
+    symbolic x coords={ZeroCache,Reset75},
+    xticklabels={\shortstack{0\% Cache\\(Pure Cold)},\shortstack{75\% Cache\\(1,024-Open Reset)}},
+    xtick=data,
+    enlarge x limits=0.35,
+    title={(b) Fair Symmetric Sustained Throughput},
+    legend style={at={(0.5,1.25)}, anchor=south, legend columns=2, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=8pt}},
+    legend image code/.code={\draw[#1, line width=0.6pt] (0cm,-0.08cm) rectangle (0.20cm,0.12cm);},
+]
+\addplot[fill=cRed, draw=black, line width=0.7pt]
+    coordinates {(ZeroCache, 1.469) (Reset75, 6.595)};
+\addplot[fill=cGreen, draw=black, line width=0.7pt]
+    coordinates {(ZeroCache, 12.165) (Reset75, 46.137)};
+\legend{PQC-IMA (ML-DSA-87), PQ-VeriFS (ML-DSA-87, $B{=}64$)}
+
+\node[font=\tiny\bfseries, text=cRed, xshift=-11pt] at (axis cs:ZeroCache, 4.4) {1.5k};
+\node[font=\tiny\bfseries, text=cGreen, xshift=11pt] at (axis cs:ZeroCache, 15.8) {12.2k (\textbf{8.28$\times$})};
+\node[font=\tiny\bfseries, text=cRed, xshift=-11pt] at (axis cs:Reset75, 10.0) {6.6k};
+\node[font=\tiny\bfseries, text=cGreen, xshift=11pt] at (axis cs:Reset75, 50.0) {46.1k (\textbf{7.00$\times$})};
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

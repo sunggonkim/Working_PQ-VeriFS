@@ -1,0 +1,74 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+
+\definecolor{cOrange}{RGB}{204,92,16}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cBlue}{RGB}{32,96,172}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.95cm},
+    width=6.9cm,
+    height=4.8cm,
+    ybar=3pt,
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    title style={font=\footnotesize\bfseries, yshift=2pt},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    symbolic x coords={128,256,512,1024},
+    xticklabels={128 (4K),256 (8K),512 (16K),1024 (32K)},
+    xtick=data,
+    enlarge x limits=0.18,
+]
+
+\nextgroupplot[
+    bar width=12pt,
+    ymin=0, ymax=90,
+    ytick={0,20,40,60,80},
+    ylabel={ERVC Hit Rate (\%)},
+    xlabel={Oversubscribed ERVC Budget (Slots / RAM)},
+    title={(a) Hit Rate: eBWS vs. Pure LRU (4,096 Files)},
+    legend style={at={(1.14,1.25)}, anchor=south, legend columns=2, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=12pt}},
+    legend image code/.code={\draw[#1, line width=0.6pt] (0cm,-0.08cm) rectangle (0.20cm,0.12cm);},
+]
+\addplot[fill=cOrange, draw=black, line width=0.7pt]
+    table[x=ervc_slots, y=lru_hit_pct, col sep=comma] {../data/exp5_ebws_vs_lru.csv};
+\addplot[fill=cGreen, draw=black, line width=0.7pt]
+    table[x=ervc_slots, y=ebws_hit_pct, col sep=comma] {../data/exp5_ebws_vs_lru.csv};
+\legend{Pure LRU ERVC, eBWS Frequency-Pinned ERVC}
+
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:128,  63) {+9.6\%};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:256,  71) {+9.6\%};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:512,  78) {+9.0\%};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:1024, 81) {+6.5\%};
+
+\nextgroupplot[
+    bar width=12pt,
+    ymin=0, ymax=12500,
+    ytick={0,3000,6000,9000,12000},
+    scaled y ticks=false,
+    ylabel={Verification Misses (out of 20K)},
+    xlabel={Oversubscribed ERVC Budget (Slots / RAM)},
+    title={(b) Cache Miss Reduction Under Cold Scans},
+]
+\addplot[fill=cOrange, draw=black, line width=0.7pt]
+    table[x=ervc_slots, y=lru_misses, col sep=comma] {../data/exp5_ebws_vs_lru.csv};
+\addplot[fill=cGreen, draw=black, line width=0.7pt]
+    table[x=ervc_slots, y=ebws_misses, col sep=comma] {../data/exp5_ebws_vs_lru.csv};
+
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:128,  11450) {-18.1\%};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:256,  9800)  {-21.3\%};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:512,  8400)  {-23.9\%};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:1024, 7250)  {-20.2\%};
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

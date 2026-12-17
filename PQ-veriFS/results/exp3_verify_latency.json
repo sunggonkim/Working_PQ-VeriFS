@@ -1,0 +1,61 @@
+{
+  "nfiles": 256,
+  "vanilla": {"mean_us":29.54,"p50_us":28.25,"p95_us":37.97,"p99_us":43.94},
+  "algorithms": [
+    {"algo":"ECDSA-P256","pqc_ima":{"mean_us":253.67,"p50_us":243.68,"p95_us":302.11,"p99_us":352.41,"throughput_fps":3942.2},"fsverity_pqc":{"mean_us":249.06,"p99_us":311.23},"pqvf_cold":{"mean_us":165.14,"p50_us":159.99,"p95_us":200.16,"p99_us":379.64,"pqc_ops":4,"throughput_fps":6055.6},"pqvf_warm":{"mean_us":1.28,"p99_us":1.85,"throughput_fps":778671.7},"cold_speedup_vs_ima":1.54},
+    {"algo":"ML-DSA-44","pqc_ima":{"mean_us":264.71,"p50_us":262.97,"p95_us":287.30,"p99_us":309.70,"throughput_fps":3777.7},"fsverity_pqc":{"mean_us":290.71,"p99_us":412.81},"pqvf_cold":{"mean_us":164.85,"p50_us":159.27,"p95_us":199.58,"p99_us":382.38,"pqc_ops":4,"throughput_fps":6066.2},"pqvf_warm":{"mean_us":1.26,"p99_us":1.89,"throughput_fps":796126.3},"cold_speedup_vs_ima":1.61},
+    {"algo":"ML-DSA-65","pqc_ima":{"mean_us":425.36,"p50_us":379.67,"p95_us":430.71,"p99_us":572.07,"throughput_fps":2350.9},"fsverity_pqc":{"mean_us":383.64,"p99_us":440.45},"pqvf_cold":{"mean_us":183.38,"p50_us":160.87,"p95_us":222.97,"p99_us":558.18,"pqc_ops":4,"throughput_fps":5453.2},"pqvf_warm":{"mean_us":1.38,"p99_us":2.10,"throughput_fps":722616.8},"cold_speedup_vs_ima":2.32},
+    {"algo":"ML-DSA-87","pqc_ima":{"mean_us":584.14,"p50_us":580.12,"p95_us":622.18,"p99_us":640.52,"throughput_fps":1711.9},"fsverity_pqc":{"mean_us":586.53,"p99_us":644.17},"pqvf_cold":{"mean_us":169.28,"p50_us":159.65,"p95_us":201.34,"p99_us":681.97,"pqc_ops":4,"throughput_fps":5907.3},"pqvf_warm":{"mean_us":1.26,"p99_us":1.79,"throughput_fps":793818.1},"cold_speedup_vs_ima":3.45},
+    {"algo":"SLH-DSA-SHA2-128s","pqc_ima":{"mean_us":588.33,"p50_us":588.26,"p95_us":626.34,"p99_us":649.28,"throughput_fps":1699.7},"fsverity_pqc":{"mean_us":591.69,"p99_us":668.55},"pqvf_cold":{"mean_us":168.66,"p50_us":158.29,"p95_us":199.33,"p99_us":672.66,"pqc_ops":4,"throughput_fps":5928.9},"pqvf_warm":{"mean_us":1.21,"p99_us":1.76,"throughput_fps":827202.0},"cold_speedup_vs_ima":3.49},
+    {"algo":"Hybrid-ECDSA+ML-DSA-65","pqc_ima":{"mean_us":583.44,"p50_us":580.68,"p95_us":622.09,"p99_us":631.70,"throughput_fps":1714.0},"fsverity_pqc":{"mean_us":588.09,"p99_us":645.80},"pqvf_cold":{"mean_us":170.67,"p50_us":159.60,"p95_us":199.24,"p99_us":722.79,"pqc_ops":4,"throughput_fps":5859.3},"pqvf_warm":{"mean_us":1.18,"p99_us":1.69,"throughput_fps":848665.7},"cold_speedup_vs_ima":3.42}
+  ],
+  "pack_sensitivity": [
+    {"algo":"ML-DSA-65","pack_size":1,"cold_mean_us":406.60,"bytes_per_file":4096.0,"single_pack_build_ms":7.653,"pqc_verifies_per_256":256}
+,
+    {"algo":"ML-DSA-65","pack_size":4,"cold_mean_us":194.63,"bytes_per_file":1024.0,"single_pack_build_ms":8.697,"pqc_verifies_per_256":64}
+,
+    {"algo":"ML-DSA-65","pack_size":8,"cold_mean_us":122.31,"bytes_per_file":512.0,"single_pack_build_ms":8.117,"pqc_verifies_per_256":32}
+,
+    {"algo":"ML-DSA-65","pack_size":16,"cold_mean_us":112.79,"bytes_per_file":512.0,"single_pack_build_ms":8.397,"pqc_verifies_per_256":16}
+,
+    {"algo":"ML-DSA-65","pack_size":32,"cold_mean_us":249.18,"bytes_per_file":256.0,"single_pack_build_ms":9.334,"pqc_verifies_per_256":8}
+,
+    {"algo":"ML-DSA-65","pack_size":64,"cold_mean_us":165.75,"bytes_per_file":128.0,"single_pack_build_ms":15.160,"pqc_verifies_per_256":4}
+,
+    {"algo":"ML-DSA-65","pack_size":128,"cold_mean_us":255.71,"bytes_per_file":96.0,"single_pack_build_ms":14.280,"pqc_verifies_per_256":2}
+,
+    {"algo":"ML-DSA-65","pack_size":256,"cold_mean_us":442.44,"bytes_per_file":80.0,"single_pack_build_ms":21.342,"pqc_verifies_per_256":1}
+,
+    {"algo":"ML-DSA-87","pack_size":1,"cold_mean_us":690.66,"bytes_per_file":8192.0,"single_pack_build_ms":8.684,"pqc_verifies_per_256":256}
+,
+    {"algo":"ML-DSA-87","pack_size":4,"cold_mean_us":221.01,"bytes_per_file":2048.0,"single_pack_build_ms":8.325,"pqc_verifies_per_256":64}
+,
+    {"algo":"ML-DSA-87","pack_size":8,"cold_mean_us":145.63,"bytes_per_file":1024.0,"single_pack_build_ms":8.824,"pqc_verifies_per_256":32}
+,
+    {"algo":"ML-DSA-87","pack_size":16,"cold_mean_us":123.86,"bytes_per_file":512.0,"single_pack_build_ms":9.552,"pqc_verifies_per_256":16}
+,
+    {"algo":"ML-DSA-87","pack_size":32,"cold_mean_us":133.39,"bytes_per_file":256.0,"single_pack_build_ms":9.696,"pqc_verifies_per_256":8}
+,
+    {"algo":"ML-DSA-87","pack_size":64,"cold_mean_us":168.32,"bytes_per_file":192.0,"single_pack_build_ms":11.058,"pqc_verifies_per_256":4}
+,
+    {"algo":"ML-DSA-87","pack_size":128,"cold_mean_us":257.79,"bytes_per_file":128.0,"single_pack_build_ms":17.002,"pqc_verifies_per_256":2}
+,
+    {"algo":"ML-DSA-87","pack_size":256,"cold_mean_us":445.88,"bytes_per_file":96.0,"single_pack_build_ms":20.629,"pqc_verifies_per_256":1}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":1,"cold_mean_us":598.52,"bytes_per_file":8192.0,"single_pack_build_ms":539.055,"pqc_verifies_per_256":256}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":4,"cold_mean_us":212.97,"bytes_per_file":2048.0,"single_pack_build_ms":555.231,"pqc_verifies_per_256":64}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":8,"cold_mean_us":147.44,"bytes_per_file":1536.0,"single_pack_build_ms":541.836,"pqc_verifies_per_256":32}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":16,"cold_mean_us":125.68,"bytes_per_file":768.0,"single_pack_build_ms":541.902,"pqc_verifies_per_256":16}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":32,"cold_mean_us":132.76,"bytes_per_file":384.0,"single_pack_build_ms":540.880,"pqc_verifies_per_256":8}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":64,"cold_mean_us":170.42,"bytes_per_file":192.0,"single_pack_build_ms":544.924,"pqc_verifies_per_256":4}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":128,"cold_mean_us":275.06,"bytes_per_file":128.0,"single_pack_build_ms":547.013,"pqc_verifies_per_256":2}
+,
+    {"algo":"SLH-DSA-SHA2-128s","pack_size":256,"cold_mean_us":447.83,"bytes_per_file":96.0,"single_pack_build_ms":549.839,"pqc_verifies_per_256":1}
+  ]
+}

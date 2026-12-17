@@ -1,0 +1,72 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+
+\definecolor{cBlue}{RGB}{32,96,172}
+\definecolor{cRed}{RGB}{192,32,32}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cOrange}{RGB}{204,92,16}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.55cm},
+    width=6.9cm,
+    height=5.0cm,
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    title style={font=\footnotesize\bfseries, yshift=2pt},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    xmode=log, log basis x=2,
+    xtick={1,4,8,16,32,64,128},
+    xticklabels={1,4,8,16,32,64,128},
+]
+
+\nextgroupplot[
+    ymin=0, ymax=620,
+    ytick={0,150,300,450,600},
+    ylabel={Cold Verify Latency ($\mu$s / file)},
+    xlabel={Pack Size $B$ (Files per PQC Signature)},
+    title={(a) Amortization vs. Pack Size (96~B Leaf, 2.4~GHz)},
+    legend style={at={(1.14,1.25)}, anchor=south, legend columns=3, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=10pt}},
+]
+\addplot[draw=none, fill=cGreen!14, forget plot] coordinates {(16,0) (64,0) (64,620) (16,620)} \closedcycle;
+\node[font=\tiny\bfseries, text=cGreen, align=center] at (axis cs:32, 540) {Optimal Region\\($B = 16$--$64$)};
+
+\addplot[color=cBlue, line width=1.4pt, mark=*, mark size=2.2pt, mark options={fill=cBlue, draw=black}]
+    coordinates {(1,360.03) (4,106.19) (8,63.94) (16,42.71) (32,32.14) (64,26.93) (128,23.99)};
+\addplot[color=cRed, line width=1.4pt, mark=square*, mark size=2.2pt, mark options={fill=cRed, draw=black}]
+    coordinates {(1,541.78) (4,151.61) (8,86.87) (16,54.12) (32,37.77) (64,29.57) (128,26.30)};
+\addplot[color=cOrange, line width=1.4pt, mark=triangle*, mark size=2.6pt, mark options={fill=cOrange, draw=black}]
+    coordinates {(1,561.65) (4,157.18) (8,89.55) (16,55.59) (32,38.66) (64,30.41) (128,25.86)};
+\legend{ML-DSA-65, ML-DSA-87 (CNSA~2.0 param.), Hybrid (ECDSA+ML-DSA-65)}
+
+\nextgroupplot[
+    ymode=log, log basis y=2,
+    ymin=64, ymax=12000,
+    ytick={64,128,256,512,1024,2048,4096,8192},
+    yticklabels={64,128,256,512,1K,2K,4K,8K},
+    ylabel={Metadata Footprint (B / file, log)},
+    xlabel={Pack Size $B$ (Files per PQC Signature)},
+    title={(b) Storage Reduction (96~B Hardened Leaf)},
+]
+\addplot[draw=none, fill=cGreen!14, forget plot] coordinates {(16,64) (64,64) (64,12000) (16,12000)} \closedcycle;
+
+\addplot[color=cBlue, line width=1.4pt, mark=*, mark size=2.2pt, mark options={fill=cBlue, draw=black}]
+    coordinates {(1,4096) (4,1024) (8,1024) (16,512) (32,256) (64,192) (128,128)};
+\addplot[color=cRed, line width=1.4pt, mark=square*, mark size=2.2pt, mark options={fill=cRed, draw=black}]
+    coordinates {(1,8192) (4,2048) (8,1024) (16,512) (32,256) (64,192) (128,160)};
+\addplot[color=cOrange, line width=1.4pt, mark=triangle*, mark size=2.6pt, mark options={fill=cOrange, draw=black}]
+    coordinates {(1,4096) (4,1024) (8,1024) (16,512) (32,256) (64,192) (128,128)};
+
+\node[font=\tiny\bfseries, text=cRed, align=right] at (axis cs:52, 4600) {ML-87 SD Repack:\\13.9~ms @ $B{=}16$\\15.1~ms @ $B{=}32$\\19.3~ms @ $B{=}128$};
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

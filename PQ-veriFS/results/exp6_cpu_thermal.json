@@ -1,0 +1,7 @@
+{
+  "profiles": [
+    {"algo":"ML-DSA-65","ima_ops_per_sec":2643.0,"ima_cpu_pct":26.47,"ima_temp_start_c":39.70,"ima_temp_end_c":40.80,"pqvf_ops_per_sec":45095.0,"pqvf_cpu_pct":26.43,"pqvf_temp_start_c":40.80,"pqvf_temp_end_c":40.80,"throughput_gain":17.06},
+    {"algo":"ML-DSA-87","ima_ops_per_sec":1805.5,"ima_cpu_pct":26.07,"ima_temp_start_c":40.80,"ima_temp_end_c":40.80,"pqvf_ops_per_sec":43537.0,"pqvf_cpu_pct":26.80,"pqvf_temp_start_c":40.80,"pqvf_temp_end_c":41.90,"throughput_gain":24.11},
+    {"algo":"SLH-DSA-SHA2-128s","ima_ops_per_sec":1693.0,"ima_cpu_pct":26.32,"ima_temp_start_c":41.35,"ima_temp_end_c":41.35,"pqvf_ops_per_sec":44568.5,"pqvf_cpu_pct":26.49,"pqvf_temp_start_c":41.35,"pqvf_temp_end_c":41.90,"throughput_gain":26.33}
+  ]
+}

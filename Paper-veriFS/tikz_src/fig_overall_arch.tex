@@ -1,0 +1,97 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{cNavy}{RGB}{24,58,108}
+\definecolor{cBlue}{RGB}{32,102,172}
+\definecolor{cGreen}{RGB}{26,126,88}
+\definecolor{cOrange}{RGB}{198,98,18}
+\definecolor{cRed}{RGB}{184,38,38}
+\definecolor{cPurple}{RGB}{104,58,148}
+\definecolor{bgBlue}{RGB}{236,244,253}
+\definecolor{bgGreen}{RGB}{234,248,240}
+\definecolor{bgOrange}{RGB}{254,245,232}
+\definecolor{bgRed}{RGB}{253,238,238}
+\definecolor{bgPurple}{RGB}{244,238,252}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\footnotesize,
+    layer/.style={draw=#1, line width=0.8pt, dashed, fill=#1!5, rounded corners=2pt},
+    mod/.style={draw=black!80, line width=0.65pt, fill=white, rounded corners=1.5pt, align=center, inner sep=4pt},
+    arr/.style={-{Stealth[length=5pt,width=3.8pt]}, line width=0.8pt, draw=black!80},
+    darr/.style={-{Stealth[length=5pt,width=3.8pt]}, line width=0.75pt, dashed, draw=cOrange},
+    badge/.style={circle, fill=black, text=white, font=\tiny\bfseries, inner sep=1pt, minimum size=11pt}
+]
+
+% Top Legend Bar
+\node[draw=black!40, fill=white, inner sep=3.5pt, rounded corners=1.5pt] (legend) at (7.4, 8.55) {%
+\scriptsize
+\tikz\draw[fill=cGreen!25,draw=cGreen,line width=0.6pt] (0,0) rectangle (0.28,0.16); \textbf{64~B Inline Tag}\quad
+\tikz\draw[fill=cPurple!25,draw=cPurple,line width=0.6pt] (0,0) rectangle (0.28,0.16); \textbf{PQC/Hybrid Sig.}\quad
+\tikz\draw[fill=cBlue!25,draw=cBlue,line width=0.6pt] (0,0) rectangle (0.28,0.16); \textbf{ERVC / Pack Cache}\quad
+\tikz\draw[fill=cOrange!25,draw=cOrange,line width=0.6pt] (0,0) rectangle (0.28,0.16); \textbf{4~KB Flash Pack}\quad
+\tikz\draw[fill=cRed!25,draw=cRed,line width=0.6pt] (0,0) rectangle (0.28,0.16); \textbf{Invalidation Hook}%
+};
+
+% Layer 1: User Space
+\draw[layer=cBlue] (0, 6.45) rectangle (14.8, 8.05);
+\node[anchor=north west, font=\scriptsize\bfseries, text=cBlue] at (0.15, 7.98) {User Space \& Edge Applications};
+
+\node[mod, minimum width=3.9cm, minimum height=0.95cm] (uapp) at (2.2, 7.05)
+    {\textbf{Edge Services / Containers}\\\scriptsize\texttt{open()}, \texttt{execve()}, \texttt{mmap()}};
+\node[mod, minimum width=4.4cm, minimum height=0.95cm] (upack) at (7.4, 7.05)
+    {\textbf{Dual-Tier Pack Manager}\\\scriptsize Co-access grouping, Merkle, FIPS 204/205};
+\node[mod, minimum width=4.0cm, minimum height=0.95cm] (udaemon) at (12.5, 7.05)
+    {\textbf{PQ-VeriFS Verifier Daemon}\\\scriptsize Pack upcall handler, OTA signer};
+
+% Layer 2: Linux Kernel
+\draw[layer=cGreen] (0, 2.85) rectangle (14.8, 6.05);
+\node[anchor=north west, font=\scriptsize\bfseries, text=cGreen] at (0.15, 5.98) {Linux Kernel Target: VFS, Sleepable eBPF LSM \& Fixed-Budget ERVC (Linux 7.0+/7.2+ ML-DSA)};
+
+\node[mod, minimum width=3.9cm, minimum height=1.40cm] (lsm) at (2.2, 4.82)
+    {\textbf{Sleepable BPF LSM}\\\scriptsize\texttt{lsm.s/file\_open}\\\scriptsize Check \texttt{FMODE\_WRITE}\\\scriptsize Read 64~B inline \texttt{xattr}};
+
+\node[mod, fill=bgBlue, draw=cBlue, minimum width=3.85cm, minimum height=1.40cm] (ervc) at (7.35, 4.82)
+    {\textbf{ERVC + Pack Cache}\\\scriptsize 32~B/entry (3.2~MB / 100K files)\\\scriptsize eBWS working-set freq pinning\\\scriptsize Decoupled from VFS shrinker};
+
+\node[mod, fill=bgPurple, draw=cPurple, minimum width=3.85cm, minimum height=1.40cm] (crypto) at (12.45, 4.82)
+    {\textbf{Crypto \& \texttt{fs-verity} Engine}\\\scriptsize Cortex-A76 HW \texttt{SHA-256} (1.46~GB/s)\\\scriptsize ML-DSA / SLH-DSA / Hybrid verify\\\scriptsize Amortized 1 verify / $B$ files};
+
+\node[mod, fill=bgRed, draw=cRed, text=cRed, minimum width=13.5cm, minimum height=0.58cm] (inv) at (7.15, 3.32)
+    {\textbf{Security Invariant Invalidation Hooks:} \texttt{FMODE\_WRITE}, \texttt{inode\_setattr}, \texttt{inode\_setxattr}, \texttt{inode\_rename}, \texttt{inode\_unlink}, \texttt{sb\_umount}};
+
+% Layer 3: Flash Storage
+\draw[layer=cOrange] (0, 0.0) rectangle (14.8, 2.45);
+\node[anchor=north west, font=\scriptsize\bfseries, text=cOrange] at (0.15, 2.38) {Flash Storage Layer (\texttt{ext4} / \texttt{F2FS} on microSD / NVMe SSD)};
+
+\node[mod, fill=bgGreen, draw=cGreen, minimum width=4.0cm, minimum height=1.52cm] (sino) at (2.25, 1.00)
+    {\textbf{256~B File Inode (Inline)}\\\scriptsize\texttt{security.bpf.pqvf} = \textbf{64~B}\\\scriptsize\texttt{(pack\_id, idx, meta64, SHA256)}\\\scriptsize\textbf{96/96~B exact; 0 ext. blocks}};
+
+\node[mod, fill=bgOrange, draw=cOrange, minimum width=4.2cm, minimum height=1.52cm] (st1) at (7.4, 1.00)
+    {\textbf{Tier-1: Static Co-Access Packs}\\\scriptsize 4~KB-aligned \texttt{pack\_NNNNNN.pqpk}\\\scriptsize $B=16$--$64$ entries + Merkle root\\\scriptsize 1 amortized PQC/Hybrid signature};
+
+\node[mod, fill=bgOrange, draw=cOrange, minimum width=4.0cm, minimum height=1.52cm] (st2) at (12.5, 1.00)
+    {\textbf{Tier-2: Dynamic Append Log}\\\scriptsize Crash-safe \texttt{dyn\_NNNNNN.pqdl}\\\scriptsize \texttt{/etc}, OTA hotpatches, IoT logs\\\scriptsize \texttt{fdatasync} + atomic \texttt{rename}};
+
+% Arrows & Badges with wide clear corridors
+\draw[arr] (uapp.south) -- (lsm.north) node[badge, midway, left=4pt]{1};
+\draw[arr, draw=cBlue] (lsm.east) -- (ervc.west) node[midway, above=2pt, font=\scriptsize\bfseries, text=cBlue]{Fast Hit} node[badge, midway, below=4pt]{2};
+\draw[arr, draw=cPurple] (ervc.east) -- (crypto.west) node[midway, above=2pt, font=\tiny\bfseries, text=cPurple]{Cold Miss} node[badge, midway, below=4pt]{3};
+\draw[arr, draw=cPurple, <->] (crypto.north) -- (udaemon.south) node[pos=0.35, right=3pt, font=\scriptsize, text=cPurple, fill=white, inner sep=1pt]{\texttt{fanotify}/Ring};
+\draw[arr, draw=cRed] (lsm.south) -- (2.2, 3.62);
+\draw[arr, draw=cRed] (7.4, 3.62) -- (ervc.south) node[midway, right=2pt, font=\scriptsize, text=cRed]{Delete};
+
+% Pack Manager -> Storage routed cleanly around the RIGHT outer corridor (x=14.62) so it never crosses any box!
+\draw[darr] (upack.south) -- (7.4, 6.24) -- (14.62, 6.24) -- (14.62, 2.64) -- (7.4, 2.64) -- (st1.north);
+\draw[darr] (12.5, 2.64) -- (st2.north);
+\node[badge] at (10.1, 6.24) {4};
+\node[font=\tiny\bfseries, text=cOrange, fill=white, inner sep=1pt] at (11.6, 2.64) {Write Packs / Logs};
+
+% Kernel -> Flash reads
+\draw[arr, draw=cGreen] (1.35, 3.02) -- (1.35, 1.76) node[midway, right=2pt, font=\scriptsize, text=cGreen, fill=white, inner sep=1pt]{Inline 64~B};
+\draw[arr, draw=cOrange] (sino.east) -- (st1.west) node[midway, above=2pt, font=\scriptsize\bfseries, text=cOrange]{\texttt{pack\_id}} node[badge, midway, below=4pt]{5};
+
+\end{tikzpicture}
+\end{document}

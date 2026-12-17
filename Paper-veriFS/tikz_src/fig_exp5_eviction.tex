@@ -1,0 +1,78 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\usetikzlibrary{calc}
+
+\definecolor{cRed}{RGB}{192,32,32}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cNavy}{RGB}{24,54,104}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.55cm},
+    width=6.9cm,
+    height=5.0cm,
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    title style={font=\footnotesize\bfseries, yshift=2pt},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    symbolic x coords={0,50,75,88,94,97},
+    xticklabels={0\%,50\%,75\%,88\%,94\%,97\%},
+    xtick=data,
+]
+
+% Panel (a): ML-DSA-87 Re-Verification Storm Count
+\nextgroupplot[
+    ymin=0, ymax=3300,
+    ytick={0,750,1500,2250,3000},
+    ylabel={ML-DSA-87 Signature Verifies},
+    xlabel={VFS Inode Cache Eviction Pressure (\%)},
+    title={(a) Re-Verification Storm Under RAM Pressure},
+    legend style={at={(1.14,1.25)}, anchor=south, legend columns=2, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=12pt}},
+]
+\addplot[color=cRed, line width=1.6pt, mark=square*, mark size=2.4pt, mark options={fill=cRed, draw=black}]
+    table[x=pressure_pct, y=ima_pqc_ops, col sep=comma] {../data/exp5_eviction_storm.csv};
+\addplot[color=cGreen, line width=1.6pt, mark=*, mark size=2.4pt, mark options={fill=cGreen, draw=black}]
+    table[x=pressure_pct, y=pqvf_pqc_ops, col sep=comma] {../data/exp5_eviction_storm.csv};
+\legend{PQC-IMA (VFS \texttt{iint}-Coupled), PQ-VeriFS (Fixed 64~KB ERVC, $B{=}64$)}
+
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:0, 480) {251};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:75, 1450) {1,220};
+\node[font=\tiny\bfseries, text=cRed] at (axis cs:97, 3120) {2,909};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:75, 220) {Constant 4 verifies (727$\times$ fewer)};
+
+% Panel (b): Total Workload Runtime (ms) with Error Bars & Speedups
+\nextgroupplot[
+    ybar=2pt,
+    bar width=9.5pt,
+    ymin=0, ymax=1800,
+    ytick={0,400,800,1200,1600},
+    ylabel={Total Runtime (ms)},
+    xlabel={VFS Inode Cache Eviction Pressure (\%)},
+    enlarge x limits=0.12,
+    title={(b) Total Runtime (4,096 Zipfian Opens, ML-DSA-87)},
+]
+\addplot[fill=cRed, draw=black, line width=0.65pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.65pt, black}]
+    table[x=pressure_pct, y=ima_ms, y error=ima_ms_std, col sep=comma] {../data/exp5_eviction_storm.csv};
+\addplot[fill=cGreen, draw=black, line width=0.65pt,
+         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.65pt, black}]
+    table[x=pressure_pct, y=pqvf_ms, y error=pqvf_ms_std, col sep=comma] {../data/exp5_eviction_storm.csv};
+
+\node[font=\tiny\bfseries, text=cNavy] at (axis cs:0,  230) {11.1$\times$};
+\node[font=\tiny\bfseries, text=cNavy] at (axis cs:50, 460) {30.0$\times$};
+\node[font=\tiny\bfseries, text=cNavy] at (axis cs:75, 755) {53.9$\times$};
+\node[font=\tiny\bfseries, text=cNavy] at (axis cs:88, 1070) {78.7$\times$};
+\node[font=\tiny\bfseries, text=cNavy] at (axis cs:94, 1365) {103.5$\times$};
+\node[font=\tiny\bfseries, text=cNavy] at (axis cs:97, 1655) {127.3$\times$};
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

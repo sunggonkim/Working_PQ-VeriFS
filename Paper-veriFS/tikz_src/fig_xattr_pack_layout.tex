@@ -1,0 +1,67 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{cNavy}{RGB}{24,58,108}
+\definecolor{cBlue}{RGB}{32,102,172}
+\definecolor{cGreen}{RGB}{26,126,88}
+\definecolor{cOrange}{RGB}{198,98,18}
+\definecolor{cRed}{RGB}{184,38,38}
+\definecolor{cPurple}{RGB}{104,58,148}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\footnotesize,
+    field/.style={draw=black!80, line width=0.65pt, minimum height=0.84cm, align=center, inner sep=2pt},
+    mnode/.style={draw=cNavy, line width=0.65pt, fill=cBlue!10, rounded corners=1.5pt, minimum width=1.6cm, minimum height=0.46cm, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=4.5pt,width=3.5pt]}, line width=0.75pt, draw=black!80}
+]
+
+% Section A: 256-Byte Inode & Exact 96/96 B Inline Xattr Fit (0 B free!)
+\node[anchor=west, font=\small\bfseries, text=cNavy] at (0, 5.70) {(a) 256-Byte \texttt{ext4} Inode with 64-Byte Inline Tag (\texttt{security.bpf.pqvf}: 96/96~B Inline Exact, 0 Ext. Blocks)};
+
+\node[field, fill=black!8, minimum width=3.2cm, anchor=west] (core) at (0, 4.95) {\textbf{Core \texttt{ext4} Inode}\\\scriptsize 160~B (POSIX meta)};
+\node[field, fill=cGreen!18, draw=cGreen, line width=0.9pt, minimum width=7.5cm, anchor=west] (tagbox) at (3.2, 4.95) {\textbf{\color{cGreen}Inline \texttt{xattr} Value: \texttt{security.bpf.pqvf} (Exact 64~B)}};
+\node[field, fill=cOrange!14, draw=cOrange, minimum width=3.3cm, anchor=west] (hdr) at (10.7, 4.95) {\scriptsize\texttt{xattr} hdr+entry+term\\\tiny 4+24+4 = \textbf{32~B (0~B free)}};
+
+\draw[dashed, cGreen, line width=0.6pt] (3.2, 4.53) -- (0.0, 3.84);
+\draw[dashed, cGreen, line width=0.6pt] (10.7, 4.53) -- (14.0, 3.84);
+
+\node[field, fill=cBlue!12, minimum width=1.30cm, anchor=west] (f1) at (0.00, 3.42) {\scriptsize\texttt{magic}\\\tiny 4~B};
+\node[field, fill=cBlue!12, minimum width=1.85cm, anchor=west] (f2) at (1.30, 3.42) {\scriptsize\texttt{ver|alg|tr|fl}\\\tiny 4~B};
+\node[field, fill=cOrange!20, draw=cOrange, minimum width=1.45cm, anchor=west] (f3) at (3.15, 3.42) {\scriptsize\textbf{\texttt{pack\_id}}\\\tiny 4~B};
+\node[field, fill=cOrange!14, minimum width=1.45cm, anchor=west] (f4) at (4.60, 3.42) {\scriptsize\texttt{entry\_idx}\\\tiny 4~B};
+\node[field, fill=cPurple!14, minimum width=2.20cm, anchor=west] (f5) at (6.05, 3.42) {\scriptsize\texttt{evm\_prefix64}\\\tiny 8~B (fast pre-filter)};
+\node[field, fill=black!6, minimum width=1.75cm, anchor=west] (f6) at (8.25, 3.42) {\scriptsize\texttt{size|crc32}\\\tiny 4~B + 4~B};
+\node[field, fill=cGreen!18, draw=cGreen, minimum width=4.00cm, anchor=west] (f7) at (10.00, 3.42) {\scriptsize\textbf{\texttt{digest[32]}} (SHA-256 / \texttt{fs-verity})\\\tiny 32~B (Total = 64~B exact)};
+
+% Section B: 4 KB Flash-Aligned Sequential Pack with 96-Byte Hardened Merkle Leaf Entries
+\node[anchor=west, font=\small\bfseries, text=cNavy] at (0, 2.35) {(b) 4~KB Flash-Aligned Sequential Pack (\texttt{pack\_NNNNNN.pqpk}, $B=64$ \texttt{ML-DSA-87} = 12~KB, 192~B/file)};
+
+\node[field, fill=cNavy!15, draw=cNavy, minimum width=1.90cm, anchor=west] (ph) at (0.00, 1.55) {\textbf{Pack Header}\\\tiny 64~B (root, crc32)};
+\node[field, fill=cBlue!14, draw=cBlue, minimum width=5.70cm, anchor=west] (pe) at (1.90, 1.55) {\textbf{$B$ Hardened Leaf Entries ($96B$~B)}\\\tiny 96~B: \texttt{(ino,size,uid,gid,mode,i\_gen,meta128,path128,dig[32])}};
+\node[field, fill=cPurple!18, draw=cPurple, minimum width=4.65cm, anchor=west] (ps) at (7.60, 1.55) {\textbf{1$\times$ Amortized PQC / Hybrid Sig.}\\\tiny ML-DSA-87: 4,627~B $|$ SLH-128s: 7,856~B};
+\node[field, fill=black!6, minimum width=1.75cm, anchor=west] (pp) at (12.25, 1.55) {\scriptsize Zero Pad\\\tiny to 4~KB page};
+
+\draw[arr, draw=cOrange, line width=0.9pt] (f3.south) -- (3.875, 2.75) -- (-0.30, 2.75) -- (-0.30, 1.55) -- (ph.west);
+
+% Domain-separated Merkle Tree schematic below pack
+\node[mnode, fill=cGreen!16, draw=cGreen] (l0) at (1.8, -0.45) {\tiny Leaf $0$: \texttt{0x00}$\parallel E_0$};
+\node[mnode, fill=cGreen!16, draw=cGreen] (l1) at (4.1, -0.45) {\tiny Leaf $1$: \texttt{0x00}$\parallel E_1$};
+\node[font=\scriptsize] at (5.55, -0.45) {$\cdots$};
+\node[mnode, fill=cGreen!16, draw=cGreen] (ln) at (7.0, -0.45) {\tiny Leaf $B{-}1$: \texttt{0x00}$\parallel E_{B-1}$};
+
+\node[mnode] (n0) at (2.95, 0.32) {\tiny \texttt{0x01}$\parallel H_0\parallel H_1$};
+\node[mnode] (n1) at (7.0, 0.32) {\tiny $\cdots$};
+\node[mnode, fill=cPurple!16, draw=cPurple, minimum width=3.8cm] (rt) at (11.1, 0.32) {\textbf{\scriptsize Merkle Root $R$ (32~B)}\\\tiny Signed once with $K_{\text{priv}}$};
+
+\draw[arr] (l0.north) -- (n0.south);
+\draw[arr] (l1.north) -- (n0.south);
+\draw[arr] (ln.north) -- (n1.south);
+\draw[arr] (n0.east) -- (n1.west);
+\draw[arr, draw=cPurple] (n1.east) -- (rt.west) node[midway, above, font=\tiny]{HW SHA-256};
+\draw[arr, draw=cPurple, dashed] (rt.north) -- (11.1, 1.13);
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,25 @@
+{
+  "xattr_probe": [
+    {"label":"PQ-VeriFS Tag","sig_bytes":64,"status":"INLINE_OK","errno":0,"extra_disk_bytes":0},
+    {"label":"ECDSA-P256 (IMA)","sig_bytes":72,"status":"EXT_4KB_SPILL","errno":0,"extra_disk_bytes":4096},
+    {"label":"ECDSA-P256 (IMA+EVM)","sig_bytes":144,"status":"EXT_4KB_SPILL","errno":0,"extra_disk_bytes":4096},
+    {"label":"RSA-2048 (IMA)","sig_bytes":256,"status":"EXT_4KB_SPILL","errno":0,"extra_disk_bytes":4096},
+    {"label":"ML-DSA-44 (IMA)","sig_bytes":2420,"status":"EXT_4KB_SPILL","errno":0,"extra_disk_bytes":4096},
+    {"label":"ML-DSA-65 (IMA)","sig_bytes":3309,"status":"EXT_4KB_SPILL","errno":0,"extra_disk_bytes":4096},
+    {"label":"Hybrid ECDSA+ML-DSA-65","sig_bytes":3383,"status":"EXT_4KB_SPILL","errno":0,"extra_disk_bytes":4096},
+    {"label":"ML-DSA-87 (CNSA 2.0)","sig_bytes":4627,"status":"ENOSPC_FAIL","errno":28,"extra_disk_bytes":-1},
+    {"label":"ML-DSA-44 (IMA+EVM)","sig_bytes":4840,"status":"ENOSPC_FAIL","errno":28,"extra_disk_bytes":-1},
+    {"label":"ML-DSA-65 (IMA+EVM)","sig_bytes":6618,"status":"ENOSPC_FAIL","errno":28,"extra_disk_bytes":-1},
+    {"label":"SLH-DSA-128s (IMA)","sig_bytes":7856,"status":"ENOSPC_FAIL","errno":28,"extra_disk_bytes":-1},
+    {"label":"SLH-DSA-128f (IMA)","sig_bytes":17088,"status":"ENOSPC_FAIL","errno":28,"extra_disk_bytes":-1}
+  ],
+  "corpus_nfiles": 1024,
+  "corpus_vanilla_disk_bytes": 15474688,
+  "corpus_logical_bytes": 15474688,
+  "corpus_storage": [
+    {"algo":"ML-DSA-44","sig_bytes":2420,"ima_enospc_count":0,"ima_default_extra_kb":4096.00,"ima_ea_inode_extra_kb":4096.00,"ima_ea_hidden_inodes":0,"pqvf_b32_extra_kb":256.00,"pqvf_b64_extra_kb":128.00,"reduction_vs_ea_b64":32.00},
+    {"algo":"ML-DSA-65","sig_bytes":3309,"ima_enospc_count":0,"ima_default_extra_kb":4096.00,"ima_ea_inode_extra_kb":4096.00,"ima_ea_hidden_inodes":0,"pqvf_b32_extra_kb":256.00,"pqvf_b64_extra_kb":128.00,"reduction_vs_ea_b64":32.00},
+    {"algo":"ML-DSA-87","sig_bytes":4627,"ima_enospc_count":1024,"ima_default_extra_kb":0.00,"ima_ea_inode_extra_kb":12288.00,"ima_ea_hidden_inodes":1024,"pqvf_b32_extra_kb":256.00,"pqvf_b64_extra_kb":192.00,"reduction_vs_ea_b64":64.00},
+    {"algo":"SLH-DSA-SHA2-128s","sig_bytes":7856,"ima_enospc_count":1024,"ima_default_extra_kb":0.00,"ima_ea_inode_extra_kb":12288.00,"ima_ea_hidden_inodes":1024,"pqvf_b32_extra_kb":384.00,"pqvf_b64_extra_kb":192.00,"reduction_vs_ea_b64":64.00}
+  ]
+}

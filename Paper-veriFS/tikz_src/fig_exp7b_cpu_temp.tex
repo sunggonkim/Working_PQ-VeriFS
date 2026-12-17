@@ -1,0 +1,42 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\definecolor{cRed}{RGB}{192,32,32}
+\definecolor{cBlue}{RGB}{32,96,172}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cOrange}{RGB}{204,92,16}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+    width=13.5cm,
+    height=4.4cm,
+    xmin=0, xmax=5.0,
+    ymin=0, ymax=70,
+    xtick={0,0.5,1.0,1.5,2.0,2.5,3.0,3.5,4.0,4.5,5.0},
+    ytick={0,15,30,45,60},
+    ylabel={CPU Util. (\%) / Temp. ($^\circ$C)},
+    xlabel={Sustained Execution Runtime (Sec) — Symmetric 75\% Cache Mode @ 2.4~GHz},
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    legend style={at={(0.5,1.08)}, anchor=south, legend columns=4, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=8pt}},
+]
+\addplot[color=cRed, line width=1.4pt]
+    table[x=sec, y=ima75_cpu, col sep=comma] {../data/exp7_cpu_timeseries.csv};
+\addplot[color=cBlue, line width=1.4pt]
+    table[x=sec, y=pq75_cpu, col sep=comma] {../data/exp7_cpu_timeseries.csv};
+\addplot[color=cOrange, line width=1.2pt, dashed]
+    table[x=sec, y=ima75_temp, col sep=comma] {../data/exp7_cpu_timeseries.csv};
+\addplot[color=cGreen, line width=1.2pt, densely dotted]
+    table[x=sec, y=pq75_temp, col sep=comma] {../data/exp7_cpu_timeseries.csv};
+\legend{PQC-IMA CPU (6.6k/s), PQ-VeriFS CPU (46.1k/s), PQC-IMA Temp ($^\circ$C), PQ-VeriFS Temp ($^\circ$C)}
+\end{axis}
+\end{tikzpicture}
+\end{document}

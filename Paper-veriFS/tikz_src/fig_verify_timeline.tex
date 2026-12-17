@@ -1,0 +1,73 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{cNavy}{RGB}{24,58,108}
+\definecolor{cBlue}{RGB}{32,102,172}
+\definecolor{cGreen}{RGB}{26,126,88}
+\definecolor{cOrange}{RGB}{198,98,18}
+\definecolor{cRed}{RGB}{184,38,38}
+\definecolor{cPurple}{RGB}{104,58,148}
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\scriptsize,
+    blk/.style={draw=black!80, line width=0.6pt, minimum height=0.52cm, align=center, inner sep=2.5pt, rounded corners=1pt},
+    arr/.style={-{Stealth[length=4.5pt,width=3.4pt]}, line width=0.75pt, draw=black!80}
+]
+
+% Swimlane labels & horizontal tracks (width = 14.8cm)
+\foreach \y/\lbl in {4.35/\textbf{Edge App}, 3.15/\textbf{Policy Hook}, 1.95/\textbf{ERVC / Pack}, 0.75/\textbf{Crypto / Flash}}{
+    \node[anchor=east, font=\footnotesize] at (0, \y) {\lbl};
+    \draw[line width=0.55pt, draw=black!38] (0.15, \y) -- (14.85, \y);
+}
+
+% Phase vertical dividers
+\draw[dashed, black!45] (5.55, 0.20) -- (5.55, 5.15);
+\draw[dashed, black!45] (9.15, 0.20) -- (9.15, 5.15);
+\draw[dashed, black!45] (11.85, 0.20) -- (11.85, 5.15);
+
+% Phase headers (generously spaced, zero overlap!)
+\node[font=\footnotesize\bfseries, text=cNavy] at (2.85, 5.02) {(1) Cold Pack First Open ($f_0$)};
+\node[font=\footnotesize\bfseries, text=cBlue] at (7.35, 5.02) {(2) Sibling Open ($f_1 \dots f_{B-1}$)};
+\node[font=\footnotesize\bfseries, text=cGreen] at (10.50, 5.02) {(3) Warm ERVC Hit};
+\node[font=\footnotesize\bfseries, text=cRed] at (13.35, 5.02) {(4) Mutation Hook};
+
+% --- Phase 1: Cold Pack First Open ---
+\node[blk, fill=cBlue!15, minimum width=1.10cm] (p1a) at (0.85, 4.35) {\texttt{open($f_0$)}};
+\node[blk, fill=cOrange!18, minimum width=1.15cm] (p1b) at (1.55, 3.15) {Miss +\\64~B tag};
+\node[blk, fill=cGreen!18, minimum width=1.15cm] (p1c) at (2.35, 0.75) {HW SHA\\14~$\mu$s};
+\node[blk, fill=cOrange!22, minimum width=1.25cm] (p1d) at (3.90, 0.75) {Pack I/O\\+ Merkle};
+\node[blk, fill=cPurple!22, minimum width=1.25cm] (p1e) at (4.70, 1.95) {1$\times$ PQC\\Verify};
+\draw[arr] (p1a.south) |- (p1b.west);
+\draw[arr] (p1b.south) |- (p1c.west);
+\draw[arr] (p1c.east) -- (p1d.west);
+\draw[arr] (p1d.north) |- (p1e.west);
+\node[font=\tiny\bfseries, text=cPurple, fill=white, inner sep=1pt] at (4.65, 2.52) {Cache Pack + ERVC};
+
+% --- Phase 2: Sibling Open ---
+\node[blk, fill=cBlue!15, minimum width=1.10cm] (p2a) at (6.25, 4.35) {\texttt{open($f_k$)}};
+\node[blk, fill=cOrange!18, minimum width=1.15cm] (p2b) at (6.80, 3.15) {64~B tag\\(inline)};
+\node[blk, fill=cGreen!18, minimum width=1.15cm] (p2c) at (7.45, 0.75) {HW SHA\\14~$\mu$s};
+\node[blk, fill=cBlue!20, minimum width=1.35cm] (p2d) at (8.30, 1.95) {$O(1)$ Pack\\Leaf Match};
+\draw[arr] (p2a.south) |- (p2b.west);
+\draw[arr] (p2b.south) |- (p2c.west);
+\draw[arr] (p2c.north) |- (p2d.west);
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=1pt] at (8.25, 2.52) {0 PQC Verify!};
+
+% --- Phase 3: Warm ERVC Hit ---
+\node[blk, fill=cBlue!15, minimum width=1.10cm] (p3a) at (9.85, 4.35) {\texttt{open($f_k$)}};
+\node[blk, fill=cGreen!22, draw=cGreen, minimum width=1.65cm] (p3b) at (10.75, 1.95) {\textbf{ERVC Hit}\\{\tiny\texttt{ver\_tag} OK ($\approx$1.1~$\mu$s)}};
+\draw[arr, draw=cGreen] (p3a.south) |- (p3b.west);
+\draw[arr, draw=cGreen] (p3b.north) -- (10.75, 4.35) -- (11.65, 4.35) node[midway, above=1pt, font=\tiny\bfseries, text=cGreen]{ALLOW};
+
+% --- Phase 4: Mutation Invalidation ---
+\node[blk, fill=cRed!15, draw=cRed, minimum width=1.80cm] (p4a) at (13.35, 4.35) {\texttt{write}/\texttt{chmod}\\\texttt{rename}/\texttt{umount}};
+\node[blk, fill=cRed!20, draw=cRed, minimum width=1.55cm] (p4b) at (13.35, 3.15) {Hook\\Triggers};
+\node[blk, fill=cRed!15, draw=cRed, minimum width=1.75cm] (p4c) at (13.35, 1.95) {\textbf{\color{cRed}Delete ERVC}\\{\tiny Immediate}};
+\draw[arr, draw=cRed] (p4a.south) -- (p4b.north);
+\draw[arr, draw=cRed] (p4b.south) -- (p4c.north);
+
+\end{tikzpicture}
+\end{document}

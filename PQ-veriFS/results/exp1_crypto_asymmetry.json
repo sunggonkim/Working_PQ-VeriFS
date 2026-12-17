@@ -1,0 +1,17 @@
+{
+  "hash_throughput": [
+    {"size":"4KB","bytes":4096,"sha256_mbps":1117.30,"sha3_256_mbps":269.80,"ratio":4.14},
+    {"size":"64KB","bytes":65536,"sha256_mbps":1438.75,"sha3_256_mbps":289.96,"ratio":4.96},
+    {"size":"1MB","bytes":1048576,"sha256_mbps":1461.71,"sha3_256_mbps":291.25,"ratio":5.02}
+  ],
+  "signatures": [
+    {"algo":"ECDSA-P256","sig_bytes":71,"pub_bytes":91,"keygen_ms":0.089,"sign_us":62.36,"verify_us":193.38},
+    {"algo":"RSA-2048","sig_bytes":256,"pub_bytes":294,"keygen_ms":467.763,"sign_us":3528.04,"verify_us":101.69},
+    {"algo":"ML-DSA-44","sig_bytes":2420,"pub_bytes":1334,"keygen_ms":0.193,"sign_us":1222.25,"verify_us":216.65},
+    {"algo":"ML-DSA-65","sig_bytes":3309,"pub_bytes":1974,"keygen_ms":0.317,"sign_us":2011.21,"verify_us":330.60},
+    {"algo":"ML-DSA-87","sig_bytes":4627,"pub_bytes":2614,"keygen_ms":0.466,"sign_us":2160.12,"verify_us":510.56},
+    {"algo":"SLH-DSA-SHA2-128s","sig_bytes":7856,"pub_bytes":50,"keygen_ms":70.180,"sign_us":534298.80,"verify_us":530.12},
+    {"algo":"SLH-DSA-SHA2-128f","sig_bytes":17088,"pub_bytes":50,"keygen_ms":1.106,"sign_us":25599.30,"verify_us":1545.82},
+    {"algo":"Hybrid-ECDSA+ML-DSA-65","sig_bytes":3381,"pub_bytes":2065,"keygen_ms":0.370,"sign_us":1730.80,"verify_us":528.72}
+  ]
+}

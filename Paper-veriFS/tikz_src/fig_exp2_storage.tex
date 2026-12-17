@@ -1,0 +1,81 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+
+\definecolor{cRed}{RGB}{192,32,32}
+\definecolor{cBlue}{RGB}{32,96,172}
+\definecolor{cGreen}{RGB}{44,132,76}
+\definecolor{cOrange}{RGB}{204,92,16}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.55cm},
+    width=6.9cm,
+    height=5.0cm,
+    ybar=2pt,
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    title style={font=\footnotesize\bfseries, yshift=2pt},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    symbolic x coords={ML-44,ML-65,Hybrid,ML-87,SLH-128s},
+    xtick=data,
+    enlarge x limits=0.14,
+]
+
+% Panel (a): Allocated Disk Metadata (1,024 files on real ext4-ea_inode)
+\nextgroupplot[
+    bar width=9pt,
+    ymin=0, ymax=14500,
+    ytick={0,3000,6000,9000,12000},
+    scaled y ticks=false,
+    ylabel={Allocated Disk Metadata (KB)},
+    xlabel={Post-Quantum Signature Scheme},
+    title={(a) On-Disk Metadata Footprint (1,024 Files)},
+    legend style={at={(1.14,1.25)}, anchor=south, legend columns=3, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=5pt}},
+    legend image code/.code={\draw[#1, line width=0.6pt] (0cm,-0.08cm) rectangle (0.20cm,0.12cm);},
+]
+\addplot[fill=cRed, draw=black, line width=0.7pt]
+    table[x=short, y=ea_extra_kb, col sep=comma] {../data/exp2_corpus_storage.csv};
+\addplot[fill=cBlue, draw=black, line width=0.7pt]
+    table[x=short, y=pqvf_b32_kb, col sep=comma] {../data/exp2_corpus_storage.csv};
+\addplot[fill=cGreen, draw=black, line width=0.7pt]
+    table[x=short, y=pqvf_b64_kb, col sep=comma] {../data/exp2_corpus_storage.csv};
+\legend{PQC-IMA (\texttt{ea\_inode}), PQ-VeriFS ($B{=}32$), PQ-VeriFS ($B{=}64$)}
+
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML-44, 5200) {21.3$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML-65, 5200) {21.3$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:Hybrid, 5200) {21.3$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML-87, 13450) {64.0$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:SLH-128s, 13450) {48.0$\times$};
+
+% Panel (b): REAL Kernel Block-Layer Flash Writes (/sys/block/loop2/stat)
+\nextgroupplot[
+    bar width=12pt,
+    ymin=0, ymax=30000,
+    ytick={0,6000,12000,18000,24000,30000},
+    scaled y ticks=false,
+    ylabel={Block-Layer Writes (KB)},
+    xlabel={Post-Quantum Signature Scheme},
+    title={(b) Real Kernel Block-Layer Writes (incl. Journal)},
+]
+\addplot[fill=cRed, draw=black, line width=0.7pt]
+    table[x=short, y=ea_blk_wr_kb, col sep=comma] {../data/exp2_corpus_storage.csv};
+\addplot[fill=cGreen, draw=black, line width=0.7pt]
+    table[x=short, y=pqvf_b64_blk_wr_kb, col sep=comma] {../data/exp2_corpus_storage.csv};
+
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML-44, 10800) {6.6$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML-65, 10800) {6.6$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:Hybrid, 10800) {6.6$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML-87, 27800) {19.4$\times$};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:SLH-128s, 27800) {18.5$\times$};
+
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

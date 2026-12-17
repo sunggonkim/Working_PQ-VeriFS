@@ -1,0 +1,82 @@
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{mathpazo}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\definecolor{cBlue}{RGB}{44,116,188}
+\definecolor{cGreen}{RGB}{44,142,84}
+\definecolor{cOrange}{RGB}{224,122,28}
+\definecolor{cRed}{RGB}{196,36,36}
+
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+    ybar stacked,
+    bar width=20pt,
+    width=14.2cm,
+    height=5.2cm,
+    ymin=0, ymax=600,
+    ytick={0,150,300,450,600},
+    ylabel={Per-File Verification Time ($\mu$s)},
+    xlabel={Algorithm \& Integrity Verification Mechanism},
+    axis line style={line width=0.8pt, draw=black},
+    tick style={draw=black, line width=0.6pt},
+    xtick pos=bottom, ytick pos=left,
+    label style={font=\footnotesize\bfseries},
+    tick label style={font=\scriptsize\bfseries},
+    ymajorgrids=true,
+    grid style={densely dashed, black!45, line width=0.45pt},
+    symbolic x coords={
+        ML65-IMA, ML65-Cold, ML65-ERVC,
+        ML87-IMA, ML87-Cold, ML87-ERVC,
+        SLH-IMA,  SLH-Cold,  SLH-ERVC
+    },
+    xticklabels={
+        \shortstack{ML-65\\IMA}, \shortstack{ML-65\\PQVF-C}, \shortstack{ML-65\\ERVC},
+        \shortstack{ML-87\\IMA}, \shortstack{ML-87\\PQVF-C}, \shortstack{ML-87\\ERVC},
+        \shortstack{SLH-s\\IMA}, \shortstack{SLH-s\\PQVF-C}, \shortstack{SLH-s\\ERVC}
+    },
+    xtick=data,
+    enlarge x limits=0.08,
+    legend style={at={(0.5,1.06)}, anchor=south, legend columns=4, draw=none, font=\scriptsize\bfseries, /tikz/every even column/.style={column sep=8pt}},
+    legend image code/.code={\draw[#1, line width=0.6pt] (0cm,-0.08cm) rectangle (0.22cm,0.12cm);},
+]
+
+\addplot[fill=cBlue, draw=black, line width=0.65pt] coordinates {
+    (ML65-IMA, 5.07) (ML65-Cold, 1.60) (ML65-ERVC, 1.12)
+    (ML87-IMA, 8.51) (ML87-Cold, 1.60) (ML87-ERVC, 1.09)
+    (SLH-IMA,  8.27) (SLH-Cold,  1.57) (SLH-ERVC,  1.10)
+};
+\addplot[fill=cGreen, draw=black, line width=0.65pt] coordinates {
+    (ML65-IMA, 14.80) (ML65-Cold, 14.04) (ML65-ERVC, 0.00)
+    (ML87-IMA, 15.43) (ML87-Cold, 14.02) (ML87-ERVC, 0.00)
+    (SLH-IMA,  15.19) (SLH-Cold,  13.98) (SLH-ERVC,  0.00)
+};
+\addplot[fill=cOrange, draw=black, line width=0.65pt] coordinates {
+    (ML65-IMA, 0.00) (ML65-Cold, 1.38) (ML65-ERVC, 0.00)
+    (ML87-IMA, 0.00) (ML87-Cold, 1.38) (ML87-ERVC, 0.00)
+    (SLH-IMA,  0.00) (SLH-Cold,  1.38) (SLH-ERVC,  0.00)
+};
+\addplot[fill=cRed, draw=black, line width=0.65pt] coordinates {
+    (ML65-IMA, 331.04) (ML65-Cold, 5.21) (ML65-ERVC, 0.00)
+    (ML87-IMA, 511.41) (ML87-Cold, 8.06) (ML87-ERVC, 0.00)
+    (SLH-IMA,  506.57) (SLH-Cold,  7.71) (SLH-ERVC,  0.00)
+};
+
+\legend{xattr / Inline Tag I/O, HW SHA-256 Hashing, Pack I/O + Merkle, PQC Signature Verify}
+
+\node[font=\tiny\bfseries] at (axis cs:ML65-IMA,  376) {350.9~$\mu$s};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML65-Cold, 48) {22.2~$\mu$s};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML65-ERVC, 28) {1.12~$\mu$s};
+
+\node[font=\tiny\bfseries] at (axis cs:ML87-IMA,  560) {535.4~$\mu$s};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML87-Cold, 52) {25.1~$\mu$s};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:ML87-ERVC, 28) {1.09~$\mu$s};
+
+\node[font=\tiny\bfseries] at (axis cs:SLH-IMA,   556) {530.0~$\mu$s};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:SLH-Cold,  52) {24.6~$\mu$s};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:SLH-ERVC,  28) {1.10~$\mu$s};
+
+\end{axis}
+\end{tikzpicture}
+\end{document}

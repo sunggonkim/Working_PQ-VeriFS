@@ -1,0 +1,95 @@
+%  LaTeX support: latex@mdpi.com
+%  For support, please attach all files needed for compiling as well as the log file, and specify your operating system, LaTeX version, and LaTeX editor.
+
+%=================================================================
+\documentclass[electronics,article,submit,pdftex,moreauthors]{Definitions/mdpi}
+
+%=================================================================
+% MDPI internal commands - do not modify
+
+\usepackage{tikz}
+\usepackage{subcaption}
+\usepackage{comment}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{pifont,array}
+\usepackage{booktabs}
+\usepackage{multirow}
+\emergencystretch=1.5em
+
+\firstpage{1}
+\makeatletter
+\setcounter{page}{\@firstpage}
+\makeatother
+\pubvolume{1}
+\issuenum{1}
+\articlenumber{0}
+\pubyear{2026}
+\copyrightyear{2026}
+%\externaleditor{Academic Editor: Firstname Lastname}
+\datereceived{ }
+\daterevised{ }
+\dateaccepted{ }
+\datepublished{ }
+\hreflink{https://doi.org/}
+
+\definecolor{sorange}{rgb}{0.91, 0.45, 0.32}
+\definecolor{pred}{rgb}{0.7843, 0.0039, 0.3137}
+\definecolor{blueish indigo}{rgb}{0.1, 0.35, 0.75}
+\newcommand{\skim}[1]{{\color{sorange}{#1}}}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
+
+%=================================================================
+% Full title of the paper (Capitalized)
+\Title{PQ-VeriFS: Post-Quantum File Integrity and Flash Storage Co-Design for Resource-Constrained Linux Edge Devices}
+
+% MDPI internal command: Title for citation in the left column
+\TitleCitation{PQ-VeriFS: Post-Quantum File Integrity and Flash Storage Co-Design for Resource-Constrained Linux Edge Devices}
+
+% Authors, for the paper (add full first names)
+\Author{First Author $^{1}$, Second Author $^{1}$ and Sunggon Kim $^{1,}$*}
+
+% MDPI internal command: Authors, for metadata in PDF
+\AuthorNames{First Author, Second Author, and Sunggon Kim}
+
+% Affiliations / Addresses
+\address{%
+$^{1}$ \quad Department of Computer Science, Seoul National University of Science and Technology, Seoul 01811, Republic of Korea}
+
+% Contact information of the corresponding author
+\corres{Correspondence: sunggonkim@seoultech.ac.kr}
+
+% Abstract (Do not insert blank lines, i.e. \\)
+\abstract{Long-lived Internet of Things (IoT) and Linux edge devices operate unattended for decades on removable flash media, exposing their data-at-rest integrity to both physical offline tampering and future quantum adversaries capable of forging classical RSA and ECDSA signatures. Although NIST-standardized post-quantum digital signatures---ML-DSA (FIPS~204) and SLH-DSA (FIPS~205)---are now entering OpenSSL~3.5 and upstream Linux~7.0/7.2 (including IMA/EVM \texttt{sigv3}), directly transplanting per-file post-quantum signatures into existing Linux integrity subsystems triggers severe storage, caching, and latency breakdowns on resource-constrained ARM64 hardware. Through real-hardware multi-filesystem characterization on a Raspberry Pi~5 (ARM Cortex-A76 locked at 2.4~GHz, Linux~6.18, \texttt{ext4-256B}/\texttt{ext4-512B}/\texttt{ext4-ea\_inode} over physical microSD with direct loopback I/O), we expose three root-cause mismatches: (1)~a 4.37--5.02$\times$ cryptographic asymmetry between hardware-accelerated SHA-256 (1,461~MB/s) and software-executed SHA-3/SHAKE (291~MB/s); (2)~an extended-attribute (\texttt{xattr}) structural breakdown where per-file ML-DSA-44/65 signatures spill into external 4~KB blocks even on 512~B inodes while ML-DSA-87 (4,627~B), IMA+EVM pairs, and SLH-DSA fail 100\% with \texttt{ENOSPC} on default \texttt{ext4} (or allocate hidden \texttt{ea\_inode}s driving 25.8~MB of journaled block-layer writes across 1,024 files); and (3)~a VFS inode shrinker eviction storm discarding \texttt{integrity\_iint\_cache} state and triggering up to 2,909 repeated ML-DSA-87 verifications. To resolve all three mismatches without altering kernel filesystem formats, we design \texttt{PQ-VeriFS}, uniting (i)~a 64-byte inline-pinned \texttt{xattr} binding tag (\texttt{security.bpf.pqvf}, fitting 96/96~B inline inside a 256~B \texttt{ext4} inode), (ii)~dual-tier 4~KB flash-aligned sequential Merkle signature packs with hardened 96-byte leaf entries (raw POSIX fields, \texttt{i\_gen}, and 128-bit metadata hashes) amortizing one post-quantum or hybrid signature across $B$ co-accessed files alongside crash-safe dynamic logs, and (iii)~a fixed-budget Eviction-Resilient Verification Cache (ERVC) with adaptive working-set frequency pinning, accompanied by a kernel eBPF LSM enforcement design targeting Linux~7.0+/7.2+. Rigorous multi-trial experiments on our user-space C11 prototype over physical microSD storage (\texttt{dio=1}, 95.1~MB/s [90.7~MiB/s] raw read) show that \texttt{PQ-VeriFS} eliminates all \texttt{ENOSPC} failures, cuts disk metadata by 21.3--64.0$\times$ and physical block-layer flash writes by 6.6--19.4$\times$, accelerates cold verification by 13.2--18.2$\times$ in warm page cache and 2.3--3.9$\times$ under real physical microSD cold I/O (reducing net integrity overhead by 32.0$\times$, with $\approx$1.1~$\mu$s ERVC hits), achieves 11.1--127.3$\times$ speedup under VFS eviction pressure (and 18.1--23.9\% fewer misses than pure LRU in oversubscribed 4,096-file caches), lowers incremental OTA block-layer write amplification by up to 16.8$\times$ (12.6$\times$ faster commits), and delivers 1.64$\times$ faster real microSD cold startup (14.2$\times$ lower net integrity overhead) and 7.00--8.28$\times$ higher fair symmetric sustained throughput across 256 genuine Raspberry Pi OS system and Python NumPy files.}
+
+% Keywords
+\keyword{Post-Quantum Cryptography; ML-DSA; SLH-DSA; Linux Integrity Measurement Architecture; Extended Attributes; eBPF LSM; Flash Storage; Write Amplification; Edge Computing; Raspberry Pi}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+\input{Intro}
+\input{Background}
+\input{Design}
+\input{Evaluation}
+\input{relatedwork}
+\input{Limitation and Future works}
+\input{conclusion}
+\input{ack}
+
+\authorcontributions{Conceptualization, S.K.; methodology, F.A. and S.K.; software, F.A. and S.A.; validation, F.A. and S.A.; formal analysis, F.A. and S.K.; investigation, F.A.; resources, S.K.; data curation, F.A.; writing---original draft preparation, F.A.; writing---review and editing, S.K.; visualization, F.A.; supervision, S.K.; project administration, S.K.; funding acquisition, S.K. All authors have read and agreed to the published version of the manuscript.}
+
+\funding{This research was supported by Seoul National University of Science \& Technology.}
+
+\dataavailability{The complete \texttt{PQ-VeriFS} C11/eBPF prototype, direct-I/O multi-filesystem harness, and raw Raspberry Pi~5 CSV measurements are archived for public release at \url{https://github.com/Bigdata-HPC-Lab/PQ-VeriFS}.}
+
+\conflictsofinterest{The authors declare no conflicts of interest.}
+
+\begin{adjustwidth}{-\extralength}{0cm}
+\reftitle{References}
+\bibliography{paper}
+\PublishersNote{}
+\end{adjustwidth}
+
+\end{document}

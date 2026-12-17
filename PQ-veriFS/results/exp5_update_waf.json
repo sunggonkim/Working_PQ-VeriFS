@@ -1,0 +1,10 @@
+{
+  "algo":"ML-DSA-87","corpus_files":1024,
+  "updates": [
+    {"updated_files":1,"ima_written_kb":12.00,"ima_ms":11.92,"diglim_written_kb":72.00,"diglim_ms":8.94,"pqvf_written_kb":8.00,"pqvf_ms":7.30,"write_reduction_vs_ima":1.50},
+    {"updated_files":4,"ima_written_kb":48.00,"ima_ms":33.80,"diglim_written_kb":72.00,"diglim_ms":9.78,"pqvf_written_kb":8.00,"pqvf_ms":8.47,"write_reduction_vs_ima":6.00},
+    {"updated_files":16,"ima_written_kb":192.00,"ima_ms":109.27,"diglim_written_kb":72.00,"diglim_ms":10.23,"pqvf_written_kb":8.00,"pqvf_ms":6.56,"write_reduction_vs_ima":24.00},
+    {"updated_files":64,"ima_written_kb":768.00,"ima_ms":484.31,"diglim_written_kb":72.00,"diglim_ms":12.25,"pqvf_written_kb":12.00,"pqvf_ms":7.30,"write_reduction_vs_ima":64.00},
+    {"updated_files":256,"ima_written_kb":3072.00,"ima_ms":1844.70,"diglim_written_kb":72.00,"diglim_ms":8.22,"pqvf_written_kb":48.00,"pqvf_ms":47.15,"write_reduction_vs_ima":64.00}
+  ]
+}

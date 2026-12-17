@@ -1,0 +1,194 @@
+\section{Design}
+\label{sect:design}
+
+We design \texttt{PQ-VeriFS} to co-design post-quantum file integrity with the physical constraints of ARM64 flash-backed Linux edge devices without altering kernel \texttt{ext4} or \texttt{F2FS} on-disk filesystem drivers. To distinguish clearly between empirically evaluated code and target kernel integration, we implement and benchmark the complete cryptographic, inline \texttt{xattr}, sequential Merkle pack, and bounded ERVC verification pipeline in an ISO~C11 user-space prototype on Raspberry Pi~5 (Linux~6.18), and pair it with a companion eBPF LSM module (\texttt{bpf/pqverifs\_lsm.bpf.c}) architected specifically for upstream Linux~7.0+/7.2+ kernels.
+
+\subsection{Threat Model, Security Boundaries, and Design Goals}
+\label{sect:design_threat}
+
+\textbf{Threat Model:} We consider a field-deployed Linux edge device booted from removable or embedded flash storage under two adversaries: (1)~an \emph{offline physical adversary} capable of detaching the microSD/NVMe medium to alter file contents, core POSIX inode metadata (\texttt{ino}, \texttt{size}, \texttt{uid}, \texttt{gid}, \texttt{mode}, and inode generation \texttt{i\_gen}), inline extended attributes, or pack files, or to execute cross-file tag-swap and inode-reuse spoofing attacks; and (2)~a \emph{quantum-capable adversary} able to forge classical ECDSA/RSA signatures over the device's multi-decade operational lifetime (and apply Grover's search~\cite{grover1996fast} against truncated hashes). Consistent with Linux IMA/EVM~\cite{sailer2004design}, we assume a secure-boot-verified Linux kernel (with kernel lockdown preventing unauthorized raw block-device writes while mounted) and an authenticated post-quantum public key provisioned in immutable firmware or the kernel keyring.
+
+\textbf{Explicit Security Boundaries:} We explicitly state three security boundaries to avoid overstating guarantees:
+\begin{enumerate}
+    \item \emph{Offline Full-Image Rollback:} Without external hardware monotonic counters (e.g., discrete TPM~2.0 NV indices or eMMC RPMB), no purely software filesystem scheme can detect an offline adversary who reverts \emph{both} all files and all signed pack files together to a prior legitimately signed snapshot. Full-image rollback protection is therefore outside the scope of standalone microSD storage and requires hardware root anchoring.
+    \item \emph{Metadata Scope (Core POSIX Subset of EVM):} Our metadata digest binds \texttt{(ino, size, uid, gid, mode, i\_gen)}, thwarting permission escalation and inode-number reuse spoofing, but does not hash arbitrary auxiliary security \texttt{xattr}s (e.g., \texttt{security.\allowbreak capability} or \texttt{security.\allowbreak selinux}) unless those attributes are explicitly appended to the metadata input on \texttt{ext4-512B} partitions.
+    \item \emph{Fail-Closed Tag Stripping and Runtime TOCTOU:} Under mandatory enforcement policies on protected mounts/directories, any file missing its \texttt{PQ-VeriFS} inline tag fails closed (\texttt{DENY}), preventing offline tag-stripping attacks from downgrading protected binaries into unsigned files. At runtime, any \texttt{open()} with \texttt{FMODE\_WRITE}, writable \texttt{MAP\_SHARED} \texttt{mmap()}, or open write descriptor immediately invalidates the corresponding ERVC slot and inhibits caching until all writers close the file.
+\end{enumerate}
+
+\textbf{Design Goals:} \texttt{PQ-VeriFS} pursues four concurrent objectives:
+\begin{enumerate}
+    \item \emph{Zero External \texttt{xattr} Blocks and Zero \texttt{ENOSPC}:} Keep per-file integrity metadata strictly inside a default 256-byte \texttt{ext4} inode across all FIPS~204/205 and hybrid signature schemes.
+    \item \emph{Hardware-Aware Amortization:} Shift per-file verification onto Cortex-A76 hardware \texttt{SHA-256} while amortizing software-bound PQC signature checks across $B$ co-accessed files via domain-separated Merkle packs and a bounded authenticated pack cache.
+    \item \emph{Eviction-Resilient Fixed-Budget Caching:} Decouple verified state from VFS inode shrinker pressure inside a fixed memory budget (32~B/entry) with working-set frequency pinning and immediate mutation invalidation.
+    \item \emph{Low-WAF Dual-Tier Flash Updates:} Support bulk static packages and incremental mutable updates (\texttt{/etc}, OTA hotpatches, logs) with sequential 4~KB-aligned writes and power-loss crash safety.
+\end{enumerate}
+
+\subsection{Overall Architecture and Kernel eBPF LSM Integration}
+\label{sect:design_arch}
+
+Figure~\ref{fig:overall_arch} presents the end-to-end architecture of \texttt{PQ-VeriFS} across user space, the target Linux~7.0+/7.2+ eBPF LSM enforcement plane, and the flash storage layer. Every protected file stores only an exact 64-byte \emph{inline-pinned binding tag} inside its inode's inline \texttt{xattr} space. To comply simultaneously with the Linux kernel's \texttt{bpf\_get\_file\_xattr()} namespace allowlist (\texttt{user.} or \texttt{security.bpf.} in \texttt{fs/bpf\_fs\_kfuncs.c}) and \texttt{ext4-256B}'s strict 96-byte inline budget, \texttt{PQ-VeriFS} names the attribute \textbf{\texttt{security.bpf.pqvf}} (8-byte suffix \texttt{"bpf.pqvf"} after \texttt{security.} compression $\Rightarrow 4 + 24 + 4 + 64 = 96/96$~B exact; user-space unprivileged evaluation uses \texttt{user.pqvf}). Multi-kilobyte PQC/hybrid signatures and hardened Merkle leaf arrays reside in 4~KB flash-aligned sequential files divided into \emph{Tier-1 Static Co-Access Packs} (\texttt{*.pqpk}) and \emph{Tier-2 Dynamic Append-Only Logs} (\texttt{*.pqdl}).
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figure/fig_overall_arch.pdf}
+    \caption{Overall architecture of \texttt{PQ-VeriFS}, illustrating the five-step flow across user-space applications, the target Linux~7.0+/7.2+ sleepable eBPF LSM plane, the fixed-budget ERVC + Pack Cache, Cortex-A76 HW \texttt{SHA-256}/PQC verification, and dual-tier 4~KB flash-aligned sequential packs.}
+    \label{fig:overall_arch}
+\end{figure}
+
+As numbered in Figure~\ref{fig:overall_arch}, runtime verification proceeds in five stages:
+\begin{enumerate}
+    \item[\textbf{\ding{182}}] When an edge service invokes \texttt{open()}, \texttt{execve()}, or \texttt{mmap()}, the policy hook intercepts the request. If \texttt{FMODE\_WRITE} or writable \texttt{MAP\_SHARED} is requested, the inode's ERVC entry is immediately deleted.
+    \item[\textbf{\ding{183}}] On the \emph{fast path}, the verifier queries the Eviction-Resilient Verification Cache (ERVC) using \texttt{(dev, ino)} and validates the unified 64-bit version stamp \texttt{ver\_tag} in $O(1)$ time ($\approx$1.1~$\mu$s), returning \texttt{ALLOW} with zero flash I/O or hashing.
+    \item[\textbf{\ding{184}}] On a \emph{cold miss}, the verifier reads the 64-byte inline \texttt{xattr} tag directly from the inode (zero external block I/O), validates its CRC32 and 64-bit EVM prefix pre-filter, computes the file's hardware-accelerated \texttt{SHA-256} (or \texttt{fs-verity} 4~KB Merkle root), and checks whether \texttt{pack\_id} resides in the bounded authenticated pack cache. If absent, the pack is read sequentially, its domain-separated Merkle tree and full 128-bit leaf metadata/path hashes are validated, and its single PQC/hybrid signature is verified once.
+    \item[\textbf{\ding{185}}] During system provisioning or OTA updates, the Dual-Tier Pack Manager groups co-accessed static files into Tier-1 packs and incremental mutable updates into Tier-2 append-only logs, committing them atomically via \texttt{.tmp} $\rightarrow$ \texttt{fdatasync()} $\rightarrow$ \texttt{rename()}.
+    \item[\textbf{\ding{186}}] Each 256-byte file inode binds to its sequential pack solely via \texttt{pack\_id} and \texttt{entry\_idx} inside its 64-byte inline tag, ensuring zero external \texttt{xattr} blocks on default \texttt{ext4}.
+\end{enumerate}
+
+\textbf{Reconciling Kernel eBPF LSM kfunc Constraints:} In our Linux~7.0+/7.2+ kernel enforcement design (\texttt{bpf/pqverifs\_lsm.bpf.c}), two kernel mechanisms handle cold misses cleanly without violating eBPF verifier rules: (a)~for immutable \emph{Tier-1} files protected by \texttt{fs-verity}, \texttt{lsm.s/file\_open} calls \texttt{bpf\_get\_\allowbreak file\_xattr()} on \texttt{security.\allowbreak bpf.\allowbreak pqvf}, \texttt{bpf\_get\_\allowbreak fsverity\_digest()} to fetch the kernel-verified root, and \texttt{bpf\_verify\_\allowbreak pkcs7\_signature()} to verify an ASN.1 CMS/PKCS\#7-wrapped \texttt{ML-DSA} pack signature entirely in kernel space; (b)~for mutable \emph{Tier-2} files (where no kernel eBPF kfunc streams arbitrary file bodies for hashing, and unidirectional BPF ring buffers cannot synchronously block \texttt{file\_open}), synchronous admission decisions delegate to the user-space verifier daemon via \texttt{fanotify(\allowbreak FAN\_OPEN\_PERM)}. To eliminate self-deadlock on single-mount deployments (where an event-loop thread calling \texttt{open()} on a pack file would block on its own \texttt{FAN\_OPEN\_PERM} mark), the daemon hashes the target file directly through the kernel-provided \texttt{event->fd} (which inherits \texttt{FMODE\_NONOTIFY}) and excludes the pack store directory via \texttt{FAN\_MARK\_\allowbreak IGNORED\_MASK} (or places packs on an unmonitored mount/dedicated worker thread).
+
+\subsection{Inline-Pinned 64-Byte Tag, Hardened 96-Byte Leaf, and Analytical Model}
+\label{sect:design_layout}
+
+Figure~\ref{fig:xattr_layout} depicts the exact byte-level layout of the 64-byte inline binding tag inside a 256-byte \texttt{ext4} inode (explicitly illustrating the exact 96/96-byte utilization with 0~B free) and its link to a 4~KB flash-aligned sequential pack with hardened 96-byte Merkle leaf entries. Table~\ref{tab:formats} lists the packed binary fields of all four structures, each enforced at compile time via C11 \texttt{\_Static\_assert}.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figure/fig_xattr_pack_layout.pdf}
+    \caption{Exact byte-level storage layout of \texttt{PQ-VeriFS}: (a)~64-byte \texttt{pqvf\_inline\_tag\_t} under \texttt{security.bpf.pqvf} pinned completely inside a 256-byte \texttt{ext4} inode ($4+24+4+64=96/96$~B exact, 0~B free, 0 external blocks); (b)~4~KB flash-aligned sequential pack with 64~B header, $B$ hardened 96-byte leaf entries (raw POSIX fields, \texttt{i\_gen}, 128-bit metadata/path hashes, 256-bit digest), one amortized PQC/hybrid signature, and domain-separated SHA-256 Merkle tree.}
+    \label{fig:xattr_layout}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Packed binary layouts of \texttt{PQ-VeriFS} on-disk and in-memory structures (verified via C11 \texttt{\_Static\_assert}).}
+\label{tab:formats}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Structure} & \textbf{Exact Size} & \textbf{Field Breakdown} \\
+\midrule
+\texttt{pqvf\_inline\_tag\_t} & 64~B & \texttt{magic}(4B), \texttt{ver}(1B), \texttt{algo\_id}(1B), \texttt{tier}(1B), \texttt{flags}(1B), \texttt{pack\_id}(4B), \\
+(\texttt{security.bpf.pqvf}) & (96/96~B inline) & \texttt{entry\_idx}(4B), \texttt{evm\_meta\_prefix}(8B), \texttt{size\_lo}(4B), \texttt{crc32}(4B), \texttt{digest[32]}(32B) \\
+\midrule
+\texttt{pqvf\_pack\_header\_t} & 64~B & \texttt{magic}(4B), \texttt{ver}(1B), \texttt{algo\_id}(1B), \texttt{tier}(1B), \texttt{flags}(1B), \texttt{pack\_id}(4B), \\
+(Pack segment header) & (on flash) & \texttt{num\_entries}(4B), \texttt{sig\_len}(4B), \texttt{hdr\_crc32}(4B), \texttt{created\_ns}(8B), \texttt{merkle\_root[32]}(32B) \\
+\midrule
+\texttt{pqvf\_pack\_entry\_t} & 96~B & \texttt{ino}(8B), \texttt{file\_size}(8B), \texttt{uid}(4B), \texttt{gid}(4B), \texttt{mode}(4B), \texttt{i\_gen}(4B), \\
+(Hardened Merkle leaf) & (on flash) & \texttt{evm\_meta\_hash[16]}(16B), \texttt{path\_hash[16]}(16B), \texttt{digest[32]}(32B) \\
+\midrule
+\texttt{pqvf\_vcache\_entry\_t} & 32~B & \texttt{ino}(8B), \texttt{dev}(4B), \texttt{pack\_id}(4B), \texttt{ver\_tag}(8B), \texttt{freq\_score}(4B), \\
+(ERVC cache slot) & (in RAM) & \texttt{epoch}(2B), \texttt{flags}(1B), \texttt{algo\_id}(1B) --- 3.2~MB per 100,000 files \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Hardening Metadata Integrity and OTA Deployment Modes:} Storing only a 64-bit truncated metadata hash inside a cryptographic Merkle leaf would introduce a severe weakest link alongside NIST Category~5 \texttt{ML-DSA-87}: a classical birthday attack needs only $2^{32}$ evaluations (under one second on a modern GPU), and a quantum adversary running Grover's algorithm~\cite{grover1996fast} needs only $2^{32}$ queries to compute a second preimage on metadata. To eliminate this weakness without enlarging the 64-byte inline tag, \texttt{PQ-VeriFS} strictly separates fast pre-filtering from cryptographic authentication: the 8-byte \texttt{evm\_meta\_prefix} inside the 64-byte inline tag serves exclusively as a Level-1 early-rejection pre-filter, whereas cryptographic integrity is enforced against every authenticated 96-byte Merkle leaf entry (\texttt{pqvf\_pack\_entry\_t}), which stores the \emph{raw} POSIX fields \texttt{(ino, file\_size, uid, gid, mode, i\_gen)} alongside full \textbf{128-bit} \texttt{SHA-256} digests for \texttt{evm\_meta\_hash[16]} and \texttt{path\_hash[16]} (pushing classical collision and quantum preimage complexity to $2^{64}$ while directly validating every raw POSIX field and \texttt{FS\_IOC\_GETVERSION} inode generation). The Merkle tree over $E_0, \dots, E_{B-1}$ applies RFC~6962-style domain separation~\cite{merkle1987digital, laurie2013rfc6962} (\texttt{0x00} leaf prefix, \texttt{0x01} internal node prefix), and a single PQC/hybrid signature $\sigma$ signs the bound header tuple $(\texttt{magic} \parallel \texttt{ver} \parallel \texttt{algo\_id} \parallel \texttt{tier} \parallel \texttt{flags} \parallel \texttt{pack\_id} \parallel B \parallel R)$. Note that when \texttt{security.selinux} or \texttt{security.capability} must coexist on the same inode, formatting with \texttt{ext4-512B} (352~B inline space) preserves zero external blocks across all security attributes.
+
+Because \texttt{ino} and \texttt{i\_gen} are filesystem-assigned identifiers, \texttt{PQ-VeriFS} supports two complementary provisioning models: (1)~\emph{Deterministic Image Provisioning}, standard in industrial edge firmware and A/B partition OTA where rootfs images are built offline via \texttt{mkfs.ext4 -d} with deterministic inode assignments, allowing a central build server to sign full 96-byte leaves directly; and (2)~\emph{Portable Package OTA Mode}, analogous to Linux EVM's \texttt{evmctl --portable} workflow, where centrally signed Tier-1 distribution packs bind only device-independent fields (\texttt{path\_hash}, \texttt{uid}, \texttt{gid}, \texttt{mode}, \texttt{file\_size}, \texttt{digest}) with \texttt{ino}=\texttt{i\_gen}=0, while local \texttt{(ino, i\_gen)} binding is optionally reinforced at installation time under a device-local key (and automatically falls back to portable checks on pseudo-filesystems such as \texttt{tmpfs} that return \texttt{ENOTTY} for \texttt{FS\_IOC\_GETVERSION}).
+
+\textbf{Analytical Overhead Model:} Let $L_{\text{sig}}$ denote the PQC/hybrid signature size in bytes, $P = 4096$~B the flash page size, and $B$ the pack size (files per pack). With exact 64-byte inline tags (0 external blocks) and hardened 96-byte leaf entries, the amortized flash metadata footprint per file in \texttt{PQ-VeriFS} is:
+\begin{equation}
+\label{eq:space}
+S_{\text{PQVF}}(B) = \frac{1}{B} \left\lceil \frac{64 + 96B + L_{\text{sig}}}{P} \right\rceil P.
+\end{equation}
+For \texttt{ML-DSA-87} ($L_{\text{sig}} = 4,627$~B) at $B=64$, Equation~\eqref{eq:space} predicts $S_{\text{PQVF}}(64) = \frac{1}{64}\lceil (64 + 6144 + 4627) / 4096 \rceil \times 4096 = \frac{12,288}{64} = 192$~B/file---still exactly $64.0\times$ smaller than the 12,288~B/file consumed by \texttt{PQC-IMA} (\texttt{ea\_inode}) despite hardening leaf entries from 64~B to 96~B! (When wrapping raw FIPS~204 signatures in an ASN.1 CMS/PKCS\#7 envelope for in-kernel \texttt{bpf\_verify\_\allowbreak pkcs7\_signature()}, $L_{\text{sig}}$ in Equation~\eqref{eq:space} takes the CMS-wrapped length, growing by $\approx$0.6--1.2~KB and adding at most one 4~KB page per 64-file pack, or $+64$~B/file.) Similarly, with our bounded authenticated pack cache, the expected cold-pass verification latency per file across a co-accessed pack of $B$ files is:
+\begin{equation}
+\label{eq:latency}
+T_{\text{cold}}(B) = T_{\text{tag}} + T_{\text{hash}} + \frac{T_{\text{pack\_io}}(B) + T_{\text{merkle}}(B) + T_{\text{pqc}}}{B},
+\end{equation}
+where $T_{\text{tag}}$ is inline \texttt{getxattr} latency ($\approx$1.6~$\mu$s), $T_{\text{hash}}$ is hardware \texttt{SHA-256} file hashing ($\approx$14~$\mu$s), and $T_{\text{pqc}}$ is software PQC verification latency ($\approx$510.2~$\mu$s for \texttt{ML-DSA-87}). As $B$ increases from 1 to 64, $T_{\text{pqc}}/B$ collapses from 510.2~$\mu$s to 8.0~$\mu$s, leaving hardware \texttt{SHA-256} as the dominant remaining cost.
+
+\subsection{Amortized Verification Timeline, ERVC Replacement Policy, and Algorithms}
+\label{sect:design_timeline}
+
+Figure~\ref{fig:verify_timeline} illustrates the four runtime execution paths across the edge application, policy hook, ERVC + Pack Cache, and crypto/flash layers.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figure/fig_verify_timeline.pdf}
+    \caption{Runtime execution timeline of \texttt{PQ-VeriFS} across four paths: (1)~Cold pack first open ($f_0$) performs sequential pack read, Merkle root verification, and one PQC check, caching the authenticated pack; (2)~sibling open ($f_k$) performs hardware \texttt{SHA-256} plus $O(1)$ authenticated pack leaf match with zero PQC verification; (3)~warm ERVC hit returns \texttt{ALLOW} in $\approx$1.1~$\mu$s; and (4)~mutating operations trigger immediate ERVC invalidation.}
+    \label{fig:verify_timeline}
+\end{figure}
+
+To eliminate VFS \texttt{iint} eviction storms within a strict RAM cap, ERVC implements a fixed-capacity set-associative hash table with compact 32-byte slots (8-way in our user-space C11 prototype; in our kernel eBPF LSM module \texttt{bpf/pqverifs\_lsm.bpf.c}, mapped to a \texttt{BPF\_MAP\_TYPE\_ARRAY} of fixed 4-way buckets whose constant unrolled loops pass the eBPF verifier while supporting custom \texttt{eBWS} frequency pinning, whereas \texttt{BPF\_MAP\_TYPE\_LRU\_HASH}---whose internal approximate-LRU policy cannot be customized---serves only as the zero-code pure-LRU kernel baseline). Crucially, both Table~\ref{tab:formats} and Algorithm~\ref{alg:verify_file} unify version tracking in a single 64-bit \texttt{ver\_tag} field: in the kernel eBPF LSM module, \texttt{ver\_tag} binds \texttt{inode->i\_version} mixed with \texttt{inode->i\_generation}; in the user-space C11 prototype, \texttt{ver\_tag} mixes \texttt{st\_mtim}, \texttt{st\_ctim}, and \texttt{i\_gen}. Drawing on adaptive behavioral working-set retention (\texttt{eBWS})~\cite{ebws2026}, ERVC couples per-entry access frequency (\texttt{freq\_score}) with periodic exponential decay (\texttt{freq\_score >>= 1}), static-tier pinning bias, and admission protection so that one-shot cold directory scans (e.g., backup or antivirus traversals) cannot flush hot shared libraries from an oversubscribed ERVC. We validate this \texttt{eBWS} policy directly against pure LRU under oversubscribed working sets in Section~\ref{sect:eval_exp5}. Alongside ERVC, a bounded 128-slot authenticated pack cache retains already-verified leaf arrays so sibling opens $f_1, \dots, f_{B-1}$ match their fresh hardware \texttt{SHA-256} and 128-bit metadata hashes in $O(1)$ time with zero redundant disk reads or $O(B)$ Merkle recomputation. Algorithms~\ref{alg:pack_create} and~\ref{alg:verify_file} formalize pack creation and runtime verification.
+
+\begin{algorithm}[t]
+\caption{PQ-VeriFS Dual-Tier Flash-Aligned Signature Pack Creation}
+\label{alg:pack_create}
+\scriptsize
+\begin{algorithmic}[1]
+\Require Pack directory $D$, pack ID $p$, tier $\tau \in \{\text{STATIC}, \text{DYNAMIC}\}$, PQC/Hybrid signing key $K_{\text{priv}}$, file list $F = [f_0, \dots, f_{B-1}]$
+\Ensure 4~KB-aligned pack file on flash and 64~B inline \texttt{xattr} tags (\texttt{security.bpf.pqvf}) pinned to all $f_i \in F$
+\For{$i \gets 0$ to $B-1$}
+    \State $st_i \gets \text{stat}(f_i)$; $g_i \gets \text{ioctl}(f_i, \texttt{FS\_IOC\_GETVERSION})$; $d_i \gets \text{HW\_SHA256\_or\_FSVerityRoot}(f_i)$
+    \State $e_{128,i} \gets \text{SHA256}_{128}(st_i.\text{ino}, st_i.\text{uid}, st_i.\text{gid}, st_i.\text{mode}, st_i.\text{size}, g_i)$ \Comment{128-bit POSIX + \texttt{i\_gen} hash}
+    \State $E[i] \gets (st_i.\text{ino}, st_i.\text{size}, st_i.\text{uid}, st_i.\text{gid}, st_i.\text{mode}, g_i, e_{128,i}, \text{SHA256}_{128}(\text{path}(f_i)), d_i)$ \Comment{96~B hardened leaf}
+    \State $T[i] \gets \text{BuildInlineTag64}(p, i, \tau, \text{Prefix}_{64}(e_{128,i}), st_i.\text{size}, d_i)$
+\EndFor
+\State $R \gets \text{DomainSeparatedMerkleRoot}(E[0 \dots B-1])$ \Comment{\texttt{0x00} leaf / \texttt{0x01} internal}
+\State $\sigma \gets \text{PQC\_Sign}(K_{\text{priv}}, \text{BindPayload}(p, \tau, B, R))$ \Comment{ML-DSA / SLH-DSA / Hybrid}
+\State $H \gets \text{BuildPackHeader64}(p, \tau, B, |\sigma|, R)$; $P \gets \text{ZeroPad4KB}(H \parallel E \parallel \sigma)$
+\State Write $P$ sequentially to $D/\text{tmp}$, call \texttt{fdatasync()}, and atomically \texttt{rename()} to $D/\text{pack}_p$
+\For{$i \gets 0$ to $B-1$}
+    \State \texttt{setxattr}$(f_i, \texttt{"security.bpf.pqvf"}, T[i], 64)$ \Comment{96/96~B exact inline on \texttt{ext4-256B}}
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{PQ-VeriFS Amortized File Verification with ERVC and Authenticated Pack Cache}
+\label{alg:verify_file}
+\scriptsize
+\begin{algorithmic}[1]
+\Require File path $f$, public key $K_{\text{pub}}$, ERVC cache $C$, bounded pack cache $P_{\text{cache}}$
+\Ensure \texttt{ALLOW} (\texttt{PQVF\_OK}) or \texttt{DENY} (error code)
+\State $st \gets \text{stat}(f)$; $g \gets \text{ioctl}(f, \texttt{FS\_IOC\_GETVERSION})$; $\text{key} \gets (st.\text{dev}, st.\text{ino})$; $v_{\text{cur}} \gets \text{VerTag}(st, g)$
+\If{$(entry \gets C.\text{Lookup}(\text{key})) \neq \emptyset$}
+    \If{$entry.\text{ver\_tag} = v_{\text{cur}}$}
+        \State $entry.\text{freq\_score} \gets entry.\text{freq\_score} + 2$; \Return \texttt{ALLOW} \Comment{ERVC Fast Path ($\approx$1.1~$\mu$s)}
+    \Else
+        \State $C.\text{Invalidate}(\text{key})$ \Comment{Auto-invalidate on external modification}
+    \EndIf
+\EndIf
+\State $T \gets \text{getxattr}(f, \texttt{"security.bpf.pqvf"})$ \Comment{64~B inline read; fail closed if stripped}
+\If{$\neg \text{ValidateTagCRC32}(T)$} \Return \texttt{DENY} (\texttt{TAG\_CORRUPT}) \EndIf
+\State $e_{128} \gets \text{ComputeEVMHash128}(st, g)$
+\If{$\text{Prefix}_{64}(e_{128}) \neq T.\text{evm\_meta\_prefix}$} \Return \texttt{DENY} (\texttt{EVM\_MISMATCH}) \EndIf
+\If{$\text{HW\_SHA256\_or\_FSVerityRoot}(f) \neq T.\text{digest}$} \Return \texttt{DENY} (\texttt{DIGEST\_MISMATCH}) \EndIf
+\If{$(leaf \gets P_{\text{cache}}.\text{Get}(T.\text{pack\_id}, T.\text{tier}, T.\text{entry\_idx})) \neq \emptyset$} \Comment{Amortized Sibling Path}
+    \If{$leaf.(\text{ino}, \text{uid}, \text{gid}, \text{mode}, \text{i\_gen}, e_{128}, \text{digest}) \neq (st.\text{ino}, st.\text{uid}, st.\text{gid}, st.\text{mode}, g, e_{128}, T.\text{digest})$} \Return \texttt{DENY} \EndIf
+    \State $C.\text{Insert}(\text{key}, v_{\text{cur}}, T.\text{pack\_id}, \text{pinned}=(T.\text{tier}=\text{STATIC}))$; \Return \texttt{ALLOW}
+\EndIf
+\State Read 4~KB-aligned pack $(H, E, \sigma)$ for $T.\text{pack\_id}$; verify $H.\text{header\_crc32}$ and full 96~B leaf $E[T.\text{entry\_idx}]$
+\If{$\text{DomainSeparatedMerkleRoot}(E) \neq H.\text{merkle\_root}$} \Return \texttt{DENY} (\texttt{MERKLE\_MISMATCH}) \EndIf
+\If{$\neg \text{PQC\_Verify}(K_{\text{pub}}, \text{BindPayload}(H), \sigma)$} \Return \texttt{DENY} (\texttt{SIG\_INVALID}) \EndIf
+\State $P_{\text{cache}}.\text{Store}(T.\text{pack\_id}, T.\text{tier}, E)$; $C.\text{Insert}(\text{key}, v_{\text{cur}}, T.\text{pack\_id}, \text{pinned})$; \Return \texttt{ALLOW}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Security Invariants and Implementation}
+\label{sect:design_security}
+
+Table~\ref{tab:security_matrix} summarizes how \texttt{PQ-VeriFS} defends against each threat vector in our threat model while clarifying explicit boundaries.
+
+\begin{table}[t]
+\centering
+\caption{Threat-by-threat security invariant verification matrix of \texttt{PQ-VeriFS}.}
+\label{tab:security_matrix}
+\scriptsize
+\resizebox{\textwidth}{!}{\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Attack / Tamper Vector} & \textbf{Detection / Enforcement Mechanism} & \textbf{Verified Test / Scope} \\
+\midrule
+Offline 1-bit file content flip & HW \texttt{SHA-256} / \texttt{fs-verity} root mismatch vs. tag \& Merkle leaf & \texttt{PQVF\_ERR\_DIGEST\_MISMATCH} \\
+POSIX meta / \texttt{i\_gen} reuse spoof & Raw \texttt{(ino,uid,gid,mode,i\_gen)} + 128-bit \texttt{evm\_meta\_hash} & \texttt{PQVF\_ERR\_EVM\_MISMATCH} \\
+Inline \texttt{xattr} tamper or stripping & Fail-closed missing tag + CRC32 + 96~B Merkle leaf match & \texttt{TAG\_MISSING} / \texttt{TAG\_CORRUPT} \\
+Cross-file tag swap / replay & \texttt{ino}, \texttt{i\_gen}, 128-bit \texttt{path\_hash}, \texttt{entry\_idx} in leaf & \texttt{PQVF\_ERR\_MERKLE\_MISMATCH} \\
+Pack signature / header forgery & Header CRC32 + FIPS~204/205 PQC or Hybrid signature verify & \texttt{PQVF\_ERR\_SIG\_INVALID} \\
+Runtime write / stale ERVC reuse & \texttt{FMODE\_WRITE}, writable \texttt{MAP\_SHARED}, \texttt{setattr}/\texttt{rename}/\texttt{umount} & Auto-invalidated \& re-verified \\
+Offline full-image snapshot rollback & Requires external hardware monotonic counter (TPM~2.0 / RPMB) & Out of scope (hardware anchor) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+{\sloppy\textbf{Implementation:} We implemented \texttt{PQ-VeriFS} in 2,078 lines of ISO~C11 and eBPF~C under \texttt{PQ-veriFS/}, organized into seven modular files: \texttt{include/pqverifs.h} (compile-time asserted 64~B/96~B/32~B ABI), \texttt{src/crypto.c} (OpenSSL~3.5.7 EVP wrapper supporting native \texttt{ML-DSA-44/65/87}, \texttt{SLH-DSA-SHA2-128s/128f}, \texttt{ECDSA-P256}, \texttt{RSA-2048}, hybrid \texttt{ECDSA+ML-DSA-65}, HW \texttt{SHA-256}, and 4~KB \texttt{fs-verity} roots), \texttt{src/merkle.c}, \texttt{src/xattr\_tag.c} (\texttt{FS\_IOC\_GETVERSION} + 128-bit metadata/path hashing), \texttt{src/vcache.c} (8-way ERVC supporting selectable \texttt{eBWS} and \texttt{Pure LRU} policies plus 128-slot authenticated pack cache), \texttt{src/sig\_pack.c} and \texttt{src/pqverifs\_cli.c}, and the companion kernel BPF LSM module \texttt{bpf/pqverifs\_lsm.bpf.c} (4-way \texttt{BPF\_MAP\_TYPE\_ARRAY} \texttt{eBWS} cache targeting Linux~7.0+/7.2+). Compiled with \texttt{gcc 14.2.0 -O2 -Wall -Wextra} on ARM64 Linux with zero warnings, the implementation passes all 23 automated functional, tamper-detection, and oversubscribed-cache unit tests in \texttt{tests/test\_pqverifs.c}.\par}
