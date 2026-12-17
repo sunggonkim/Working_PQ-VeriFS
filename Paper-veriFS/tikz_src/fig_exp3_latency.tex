@@ -12,7 +12,7 @@
 \begin{document}
 \begin{tikzpicture}
 \begin{groupplot}[
-    group style={group size=2 by 1, horizontal sep=1.55cm},
+    group style={group size=2 by 1, horizontal sep=1.65cm},
     width=7.1cm,
     height=5.0cm,
     ybar=1.0pt,
@@ -52,39 +52,35 @@
     table[x=short, y=pq_warm_ervc, col sep=comma] {../data/exp3_verify_perf.csv};
 \legend{PQC-IMA, IMA+\texttt{fs-verity}, PQ-VeriFS (Cold Pack), PQ-VeriFS (Warm ERVC)}
 
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML-65, 405) {13.2$\times$};
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML-87, 622) {18.2$\times$};
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:Hybrid, 635) {18.2$\times$};
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:SLH-s, 622) {18.2$\times$};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML-65, 415) {12.8$\times$};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML-87, 625) {17.8$\times$};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:Hybrid, 645) {18.2$\times$};
+\node[font=\tiny\bfseries, text=cBlue] at (axis cs:SLH-s, 625) {17.2$\times$};
 
-% Panel (b): REAL Physical microSD Cold Flash I/O (dio=1, drop_caches=3, 5 trials)
+% Panel (b): REAL Physical microSD Cold Flash I/O (dio=1, drop_caches=3, log scale shows ERVC too!)
 \nextgroupplot[
     bar width=4.6pt,
-    ymin=0, ymax=1950,
-    ytick={0,400,800,1200,1600},
-    ylabel={Mean Latency ($\mu$s / file)},
+    ymode=log,
+    ymin=0.5, ymax=10000,
+    ytick={1,10,100,1000},
+    yticklabels={1,10,100,1K},
+    ylabel={Mean Latency ($\mu$s / file, log)},
     xlabel={Signature Algorithm},
-    title={(b) Real Physical microSD Cold I/O (\texttt{dio=1})},
+    title={(b) Real Physical microSD Cold I/O (\texttt{dio=1}, log)},
 ]
-\addplot[fill=cRed, draw=black, line width=0.65pt,
-         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.65pt, black}]
-    table[x=short, y=ima_cold, y error=ima_cold_std, col sep=comma] {../data/exp3_verify_perf.csv};
+\addplot[fill=cRed, draw=black, line width=0.65pt]
+    table[x=short, y=ima_cold, col sep=comma] {../data/exp3_verify_perf.csv};
 \addplot[fill=cOrange, draw=black, line width=0.65pt]
     table[x=short, y=fsv_cold, col sep=comma] {../data/exp3_verify_perf.csv};
-\addplot[fill=cBlue, draw=black, line width=0.65pt,
-         error bars/.cd, y dir=both, y explicit, error bar style={line width=0.65pt, black}]
-    table[x=short, y=pq_cold_flash, y error=pq_cold_flash_std, col sep=comma] {../data/exp3_verify_perf.csv};
+\addplot[fill=cBlue, draw=black, line width=0.65pt]
+    table[x=short, y=pq_cold_flash, col sep=comma] {../data/exp3_verify_perf.csv};
 \addplot[fill=cGreen, draw=black, line width=0.65pt]
     table[x=short, y=pq_warm_ervc, col sep=comma] {../data/exp3_verify_perf.csv};
 
-% Vanilla Cold microSD reference line (347.4 us -> 41.6 MB/s across 128 files)
-\draw[densely dotted, black!75, line width=0.9pt] (axis cs:ECDSA, 347.42) -- (axis cs:SLH-s, 347.42);
-\node[font=\tiny\bfseries, text=black!80, fill=white, inner sep=1pt] at (axis cs:ML-44, 240) {Vanilla SD: 347~$\mu$s};
-
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML-65, 1180) {2.3$\times$};
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:ML-87, 1775) {3.9$\times$};
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:Hybrid, 1300) {2.8$\times$};
-\node[font=\tiny\bfseries, text=cBlue] at (axis cs:SLH-s, 1795) {3.8$\times$};
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.6pt] at (axis cs:ML-65, 2200) {2.4$\times$};
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.6pt] at (axis cs:ML-87, 3000) {3.2$\times$};
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.6pt] at (axis cs:Hybrid, 3200) {2.9$\times$};
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.6pt] at (axis cs:SLH-s, 6800) {3.3$\times$};
 
 \end{groupplot}
 \end{tikzpicture}

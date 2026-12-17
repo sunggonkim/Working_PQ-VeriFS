@@ -21,6 +21,21 @@ static const char *g_dev_ext4_ea  = NULL;
 static const char *g_dev_ext4_512 = NULL;
 static bool        g_can_drop_caches = false;
 
+static int cmp_double(const void *a, const void *b) {
+    double da = *(const double *)a, db = *(const double *)b;
+    return (da < db) ? -1 : (da > db ? 1 : 0);
+}
+
+static void median_iqr(const double *a, int n, double *med_out, double *q1_out, double *q3_out) {
+    double *tmp = malloc((size_t)n * sizeof(double));
+    memcpy(tmp, a, (size_t)n * sizeof(double));
+    qsort(tmp, (size_t)n, sizeof(double), cmp_double);
+    *med_out = (n % 2 == 1) ? tmp[n / 2] : 0.5 * (tmp[n / 2 - 1] + tmp[n / 2]);
+    *q1_out  = tmp[n / 4];
+    *q3_out  = tmp[(3 * n) / 4];
+    free(tmp);
+}
+
 static void mean_std(const double *arr, size_t n, double *mean_out, double *std_out) {
     double m = 0.0;
     for (size_t i = 0; i < n; i++) m += arr[i];
@@ -411,6 +426,8 @@ static void run_exp2_multifs(void) {
                 (double)pq32_bytes / 1024.0, (double)pq64_bytes / 1024.0, pq64_blk_wr_kb,
                 ea_extra_kb / ((double)pq64_bytes / 1024.0));
 
+        for (int i = 0; i < N; i++) removexattr(paths_ea[i], PQVF_XATTR_NAME_SEC);
+        sync();
         free(sig_blob);
         pqvf_keypair_free(kp);
     }
@@ -437,7 +454,7 @@ static void run_exp3_verify_and_breakdown(void) {
                 "pq_cold_warmpc,pq_cold_warmpc_std,pq_cold_flash,pq_cold_flash_std,pq_warm_ervc,speedup_warmpc,speedup_coldflash\n");
 
     FILE *fb = fopen(OUT_DIR "/exp3_breakdown.csv", "w");
-    fprintf(fb, "algo,scheme,io_tag_us,hash_us,pack_merkle_us,pqc_us,total_us\n");
+    fprintf(fb, "algo,scheme,io_tag_us,hash_us,pack_merkle_us,pqc_us,meta_vfs_us,total_us\n");
 
     uint8_t rbuf[65536];
     double van_w_tr[10], van_c_tr[5];
@@ -495,7 +512,7 @@ static void run_exp3_verify_and_breakdown(void) {
         sync();
 
         double ima_w[10], ima_c[5], fsv_w[10], fsv_c[5];
-        double bd_ima_io = 0, bd_ima_hash = 0, bd_ima_pqc = 0;
+        double bd_ima_io = 0, bd_ima_hash = 0, bd_ima_pqc = 0, bd_ima_meta = 0;
         for (int tr = 0; tr < 10; tr++) {
             double s_io = 0, s_h = 0, s_p = 0;
             uint64_t t0 = pqvf_now_ns();
@@ -513,8 +530,12 @@ static void run_exp3_verify_and_breakdown(void) {
                 s_p  += (double)(a3 - a2) / 1e3;
             }
             ima_w[tr] = (double)(pqvf_now_ns() - t0) / 1e3 / N;
-            if (tr == 9) { bd_ima_io = s_io / N; bd_ima_hash = s_h / N; bd_ima_pqc = s_p / N; }
+            double io_m = s_io / N, h_m = s_h / N, p_m = s_p / N;
+            double m_m = (ima_w[tr] > io_m + h_m + p_m) ? (ima_w[tr] - (io_m + h_m + p_m)) : 0.0;
+            bd_ima_io += io_m / 10.0; bd_ima_hash += h_m / 10.0; bd_ima_pqc += p_m / 10.0; bd_ima_meta += m_m / 10.0;
         }
+        sync();
+        sleep(2);
         for (int tr = 0; tr < 5; tr++) {
             drop_caches(3);
             uint64_t t0 = pqvf_now_ns();
@@ -546,6 +567,8 @@ static void run_exp3_verify_and_breakdown(void) {
             }
             fsv_w[tr] = (double)(pqvf_now_ns() - t0) / 1e3 / N;
         }
+        sync();
+        sleep(2);
         for (int tr = 0; tr < 5; tr++) {
             drop_caches(3);
             uint64_t t0 = pqvf_now_ns();
@@ -568,24 +591,29 @@ static void run_exp3_verify_and_breakdown(void) {
         sync();
 
         double pq_cw[10], pq_cf[5], pq_warm_arr[10];
-        double bd_pq_io = 0, bd_pq_hash = 0, bd_pq_pm = 0, bd_pq_pqc = 0;
+        double bd_pq_io = 0, bd_pq_hash = 0, bd_pq_pm = 0, bd_pq_pqc = 0, bd_pq_meta = 0;
         pqvf_vcache_t vc;
         pqvf_vcache_init(&vc, 4096);
 
         for (int tr = 0; tr < 10; tr++) {
             pqvf_vcache_clear(&vc);
-            double s_io = 0, s_h = 0, s_pm = 0, s_pqc = 0;
+            double s_io = 0, s_h = 0, s_pm = 0, s_pqc = 0, s_meta = 0;
             uint64_t t0 = pqvf_now_ns();
             for (int i = 0; i < N; i++) {
                 pqvf_verify_result_t vr;
                 if (pqvf_verify_file(pdir, paths[i], PQVF_XATTR_NAME_SEC, kp, &vc, true, &vr) != PQVF_OK) exit(1);
-                s_io  += vr.io_tag_us;
-                s_h   += vr.hash_us;
-                s_pm  += vr.pack_io_us + vr.merkle_us;
-                s_pqc += vr.pqc_us;
+                s_io   += vr.io_tag_us;
+                s_h    += vr.hash_us;
+                s_pm   += vr.pack_io_us + vr.merkle_us;
+                s_pqc  += vr.pqc_us;
+                s_meta += vr.meta_vfs_us;
             }
             pq_cw[tr] = (double)(pqvf_now_ns() - t0) / 1e3 / N;
-            if (tr == 9) { bd_pq_io = s_io / N; bd_pq_hash = s_h / N; bd_pq_pm = s_pm / N; bd_pq_pqc = s_pqc / N; }
+            bd_pq_io   += (s_io / N) / 10.0;
+            bd_pq_hash += (s_h / N) / 10.0;
+            bd_pq_pm   += (s_pm / N) / 10.0;
+            bd_pq_pqc  += (s_pqc / N) / 10.0;
+            bd_pq_meta += (s_meta / N) / 10.0;
 
             t0 = pqvf_now_ns();
             for (int i = 0; i < N; i++) {
@@ -594,6 +622,8 @@ static void run_exp3_verify_and_breakdown(void) {
             }
             pq_warm_arr[tr] = (double)(pqvf_now_ns() - t0) / 1e3 / N;
         }
+        sync();
+        sleep(2);
         for (int tr = 0; tr < 5; tr++) {
             pqvf_vcache_clear(&vc);
             drop_caches(3);
@@ -624,14 +654,18 @@ static void run_exp3_verify_and_breakdown(void) {
                 im_w / pq_w, im_c / pq_c);
 
         if (algos[ai] == PQVF_ALGO_ML_DSA_65 || algos[ai] == PQVF_ALGO_ML_DSA_87 || algos[ai] == PQVF_ALGO_SLH_DSA_128S) {
-            fprintf(fb, "%s,PQC-IMA,%.2f,%.2f,0.00,%.2f,%.2f\n",
-                    shorts[ai], bd_ima_io, bd_ima_hash, bd_ima_pqc, bd_ima_io + bd_ima_hash + bd_ima_pqc);
-            fprintf(fb, "%s,PQ-VeriFS-Cold,%.2f,%.2f,%.2f,%.2f,%.2f\n",
-                    shorts[ai], bd_pq_io, bd_pq_hash, bd_pq_pm, bd_pq_pqc, bd_pq_io + bd_pq_hash + bd_pq_pm + bd_pq_pqc);
-            fprintf(fb, "%s,PQ-VeriFS-ERVC,%.2f,0.00,0.00,0.00,%.2f\n",
+            fprintf(fb, "%s,PQC-IMA,%.2f,%.2f,0.00,%.2f,%.2f,%.2f\n",
+                    shorts[ai], bd_ima_io, bd_ima_hash, bd_ima_pqc, bd_ima_meta,
+                    bd_ima_io + bd_ima_hash + bd_ima_pqc + bd_ima_meta);
+            fprintf(fb, "%s,PQ-VeriFS-Cold,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f\n",
+                    shorts[ai], bd_pq_io, bd_pq_hash, bd_pq_pm, bd_pq_pqc, bd_pq_meta,
+                    bd_pq_io + bd_pq_hash + bd_pq_pm + bd_pq_pqc + bd_pq_meta);
+            fprintf(fb, "%s,PQ-VeriFS-ERVC,0.00,0.00,0.00,0.00,%.2f,%.2f\n",
                     shorts[ai], pq_e, pq_e);
         }
 
+        for (int i = 0; i < N; i++) removexattr(paths[i], PQVF_XATTR_NAME_SEC);
+        sync();
         pqvf_vcache_destroy(&vc);
         pqvf_keypair_free(kp);
     }
@@ -1101,13 +1135,15 @@ static void run_exp7_macro_realworld(void) {
     }
     sync();
 
-    /* 7A: REAL Cold-Start (drop_caches=3, 10 trials mean +/- std) over physical microSD */
-    double van_tr[10], ima_tr[10], pqc_tr[10], pqw_tr[10];
+    /* 7A: REAL Cold-Start (drop_caches=3, 30 PAIRED trials: mean +/- std + median [Q1, Q3]) */
+    enum { N_MACRO_TR = 30 };
+    double van_tr[N_MACRO_TR], ima_tr[N_MACRO_TR], pqc_tr[N_MACRO_TR], pqw_tr[N_MACRO_TR];
+    double ima_delta[N_MACRO_TR], pq_delta[N_MACRO_TR];
     uint8_t rbuf[65536];
     pqvf_vcache_t vc;
     pqvf_vcache_init(&vc, 4096);
 
-    for (int tr = 0; tr < 10; tr++) {
+    for (int tr = 0; tr < N_MACRO_TR; tr++) {
         drop_caches(3);
         uint64_t t0 = pqvf_now_ns();
         for (int i = 0; i < N; i++) {
@@ -1141,15 +1177,31 @@ static void run_exp7_macro_realworld(void) {
             if (pqvf_verify_file(pdir, paths_pq[i], PQVF_XATTR_NAME_SEC, kp, &vc, true, &vr) != PQVF_OK) exit(1);
         }
         pqw_tr[tr] = (double)(pqvf_now_ns() - t0) / 1e6;
+
+        ima_delta[tr] = ima_tr[tr] - van_tr[tr];
+        pq_delta[tr]  = pqc_tr[tr] - van_tr[tr];
     }
 
     double van_m, van_s, ima_m, ima_s, pqc_m, pqc_s, pqw_m, pqw_s;
-    mean_std(van_tr, 10, &van_m, &van_s);
-    mean_std(ima_tr, 10, &ima_m, &ima_s);
-    mean_std(pqc_tr, 10, &pqc_m, &pqc_s);
-    mean_std(pqw_tr, 10, &pqw_m, &pqw_s);
-    printf("  REAL microSD Cold-Start (%.2f MiB, 10 trials): Vanilla=%.1f+/-%.1fms (%.1f MiB/s) | IMA=%.1f+/-%.1fms | PQVF-Cold=%.1f+/-%.1fms (%.2fx) | PQVF-Warm=%.2fms\n",
-           total_mib, van_m, van_s, total_mib / (van_m / 1e3), ima_m, ima_s, pqc_m, pqc_s, ima_m / pqc_m, pqw_m);
+    double van_med, van_q1, van_q3, ima_med, ima_q1, ima_q3, pqc_med, pqc_q1, pqc_q3;
+    double ima_dm, ima_dq1, ima_dq3, pq_dm, pq_dq1, pq_dq3;
+    mean_std(van_tr, N_MACRO_TR, &van_m, &van_s);
+    mean_std(ima_tr, N_MACRO_TR, &ima_m, &ima_s);
+    mean_std(pqc_tr, N_MACRO_TR, &pqc_m, &pqc_s);
+    mean_std(pqw_tr, N_MACRO_TR, &pqw_m, &pqw_s);
+    median_iqr(van_tr,    N_MACRO_TR, &van_med, &van_q1, &van_q3);
+    median_iqr(ima_tr,    N_MACRO_TR, &ima_med, &ima_q1, &ima_q3);
+    median_iqr(pqc_tr,    N_MACRO_TR, &pqc_med, &pqc_q1, &pqc_q3);
+    median_iqr(ima_delta, N_MACRO_TR, &ima_dm,  &ima_dq1, &ima_dq3);
+    median_iqr(pq_delta,  N_MACRO_TR, &pq_dm,   &pq_dq1,  &pq_dq3);
+    printf("  REAL microSD Cold-Start (%.2f MiB, 30 paired trials):\n", total_mib);
+    printf("    Vanilla  : mean=%.1f+/-%.1fms | median=%.1f [%.1f, %.1f] ms (%.1f MiB/s)\n",
+           van_m, van_s, van_med, van_q1, van_q3, total_mib / (van_med / 1e3));
+    printf("    PQC-IMA  : mean=%.1f+/-%.1fms | median=%.1f [%.1f, %.1f] ms | paired_delta=%.1f [%.1f, %.1f] ms\n",
+           ima_m, ima_s, ima_med, ima_q1, ima_q3, ima_dm, ima_dq1, ima_dq3);
+    printf("    PQVF-Cold: mean=%.1f+/-%.1fms | median=%.1f [%.1f, %.1f] ms | paired_delta=%.1f [%.1f, %.1f] ms | Spd=%.2fx (med %.2fx)\n",
+           pqc_m, pqc_s, pqc_med, pqc_q1, pqc_q3, pq_dm, pq_dq1, pq_dq3, ima_m / pqc_m, ima_med / pqc_med);
+    printf("    PQVF-Warm: %.2f ms\n", pqw_m);
 
     /* 7B: FAIR SYMMETRIC Sustained Throughput Comparison (5s each):
      *   Mode 1: Symmetric 0% Cache (BOTH PQC-IMA and PQ-VeriFS verify every file cold, pack amortized for PQ-VeriFS)
@@ -1247,10 +1299,16 @@ static void run_exp7_macro_realworld(void) {
            ima75_m, pq75_m, pq75_m / ima75_m);
 
     FILE *fm = fopen(OUT_DIR "/exp7_macro_summary.csv", "w");
-    fprintf(fm, "nfiles,total_mb,van_cold_ms,van_cold_std,ima_cold_ms,ima_cold_std,pq_cold_ms,pq_cold_std,pq_warm_ms,cold_speedup,"
-                "ima0_fps,pq0_fps,gain0,ima75_fps,pq75_fps,gain75\n");
-    fprintf(fm, "%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.2f,%.1f,%.1f,%.2f\n",
-            N, total_mib, van_m, van_s, ima_m, ima_s, pqc_m, pqc_s, pqw_m, ima_m / pqc_m,
+    fprintf(fm, "nfiles,total_mb,van_cold_ms,van_cold_std,van_med,van_q1,van_q3,"
+                "ima_cold_ms,ima_cold_std,ima_med,ima_q1,ima_q3,ima_delta_med,ima_delta_q1,ima_delta_q3,"
+                "pq_cold_ms,pq_cold_std,pq_med,pq_q1,pq_q3,pq_delta_med,pq_delta_q1,pq_delta_q3,"
+                "pq_warm_ms,cold_speedup,cold_speedup_med,ima0_fps,pq0_fps,gain0,ima75_fps,pq75_fps,gain75\n");
+    fprintf(fm, "%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,"
+                "%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.1f,%.2f,%.1f,%.1f,%.2f\n",
+            N, total_mib, van_m, van_s, van_med, van_q1, van_q3,
+            ima_m, ima_s, ima_med, ima_q1, ima_q3, ima_dm, ima_dq1, ima_dq3,
+            pqc_m, pqc_s, pqc_med, pqc_q1, pqc_q3, pq_dm, pq_dq1, pq_dq3,
+            pqw_m, ima_m / pqc_m, ima_med / pqc_med,
             ima0_fps, pq0_fps, pq0_fps / ima0_fps, ima75_m, pq75_m, pq75_m / ima75_m);
     fclose(fm);
 
@@ -1284,6 +1342,16 @@ int main(int argc, char **argv) {
     printf("==========================================================================\n");
 
     if (argc >= 7 && strcmp(argv[6], "--exp7-only") == 0) {
+        run_exp7_macro_realworld();
+        return 0;
+    }
+    if (argc >= 7 && strcmp(argv[6], "--exp3-only") == 0) {
+        run_exp3_verify_and_breakdown();
+        return 0;
+    }
+    if (argc >= 7 && strcmp(argv[6], "--exp237") == 0) {
+        run_exp2_multifs();
+        run_exp3_verify_and_breakdown();
         run_exp7_macro_realworld();
         return 0;
     }

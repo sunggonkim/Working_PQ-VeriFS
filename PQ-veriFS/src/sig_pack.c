@@ -97,8 +97,7 @@ pqvf_err_t pqvf_pack_create(const char *pack_dir,
         }
 
         uint32_t igen = pqvf_get_inode_gen(file_paths[i]);
-        uint8_t meta128[PQVF_META_HASH_SIZE];
-        pqvf_compute_evm_hash128(&st, igen, meta128);
+        uint64_t meta_pfx = pqvf_compute_evm_prefix64(&st, igen);
 
         entries[i].ino       = (uint64_t)st.st_ino;
         entries[i].file_size = (uint64_t)st.st_size;
@@ -106,8 +105,7 @@ pqvf_err_t pqvf_pack_create(const char *pack_dir,
         entries[i].gid       = (uint32_t)st.st_gid;
         entries[i].mode      = (uint32_t)(st.st_mode & 07777u);
         entries[i].i_gen     = igen;
-        memcpy(entries[i].evm_meta_hash, meta128, PQVF_META_HASH_SIZE);
-        pqvf_hash_path128(file_paths[i], entries[i].path_hash);
+        pqvf_hash_path256(file_paths[i], entries[i].path_hash);
         memcpy(entries[i].digest, digest, PQVF_HASH_SIZE);
 
         tags[i].magic           = PQVF_TAG_MAGIC;
@@ -117,7 +115,7 @@ pqvf_err_t pqvf_pack_create(const char *pack_dir,
         tags[i].flags           = tag_flags;
         tags[i].pack_id         = pack_id;
         tags[i].entry_idx       = i;
-        tags[i].evm_meta_prefix = pqvf_evm_prefix64(meta128);
+        tags[i].evm_meta_prefix = meta_pfx;
         tags[i].file_size_lo    = (uint32_t)(st.st_size & 0xFFFFFFFFu);
         memcpy(tags[i].digest, digest, PQVF_HASH_SIZE);
         tags[i].tag_crc32       = pqvf_tag_compute_crc(&tags[i]);
@@ -208,7 +206,7 @@ pqvf_err_t pqvf_pack_create(const char *pack_dir,
 }
 
 static bool verify_leaf_binding(const pqvf_pack_entry_t *leaf, const struct stat *st,
-                                uint32_t i_gen, const uint8_t cur_meta128[PQVF_META_HASH_SIZE],
+                                uint32_t i_gen, const uint8_t cur_path256[PQVF_HASH_SIZE],
                                 const uint8_t cur_digest[PQVF_HASH_SIZE]) {
     if (leaf->ino != (uint64_t)st->st_ino) return false;
     if (leaf->file_size != (uint64_t)st->st_size) return false;
@@ -216,9 +214,15 @@ static bool verify_leaf_binding(const pqvf_pack_entry_t *leaf, const struct stat
     if (leaf->gid != (uint32_t)st->st_gid) return false;
     if (leaf->mode != (uint32_t)(st->st_mode & 07777u)) return false;
     if (leaf->i_gen != i_gen) return false;
-    if (memcmp(leaf->evm_meta_hash, cur_meta128, PQVF_META_HASH_SIZE) != 0) return false;
+    if (memcmp(leaf->path_hash, cur_path256, PQVF_HASH_SIZE) != 0) return false;
     if (memcmp(leaf->digest, cur_digest, PQVF_HASH_SIZE) != 0) return false;
     return true;
+}
+
+static inline void finalize_res_timing(pqvf_verify_result_t *res, uint64_t t0) {
+    res->elapsed_us = (double)(pqvf_now_ns() - t0) / 1000.0;
+    double accounted = res->io_tag_us + res->hash_us + res->pack_io_us + res->merkle_us + res->pqc_us;
+    res->meta_vfs_us = (res->elapsed_us > accounted) ? (res->elapsed_us - accounted) : 0.0;
 }
 
 pqvf_err_t pqvf_verify_file(const char *pack_dir,
@@ -271,18 +275,19 @@ pqvf_err_t pqvf_verify_file(const char *pack_dir,
     }
     res.pack_id = tag.pack_id;
 
-    /* 3. Compute 128-bit metadata digest + fast 64-bit pre-filter */
+    /* 3. Fast Level-1 64-bit EVM metadata pre-filter + full 256-bit path hash */
     uint32_t i_gen = pqvf_get_inode_gen(file_path);
-    uint8_t cur_meta128[PQVF_META_HASH_SIZE];
-    pqvf_compute_evm_hash128(&st, i_gen, cur_meta128);
+    uint64_t cur_meta_pfx = pqvf_compute_evm_prefix64(&st, i_gen);
     if (tag.flags & PQVF_FLAG_EVM_BOUND) {
-        if (pqvf_evm_prefix64(cur_meta128) != tag.evm_meta_prefix) {
+        if (cur_meta_pfx != tag.evm_meta_prefix) {
             res.status = PQVF_ERR_EVM_MISMATCH;
-            res.elapsed_us = (double)(pqvf_now_ns() - t0) / 1000.0;
+            finalize_res_timing(&res, t0);
             if (res_out) *res_out = res;
             return res.status;
         }
     }
+    uint8_t cur_path256[PQVF_HASH_SIZE];
+    pqvf_hash_path256(file_path, cur_path256);
 
     /* 4. Verify file data digest (HW SHA-256 or 4KB fs-verity Merkle root) */
     uint64_t t_h0 = pqvf_now_ns();
@@ -308,21 +313,21 @@ pqvf_err_t pqvf_verify_file(const char *pack_dir,
         return res.status;
     }
 
-    /* 5A. Amortized Sibling Path: match full 96B leaf (raw metadata + 128b meta hash + 256b digest) */
+    /* 5A. Amortized Sibling Path: match full 96B leaf (raw POSIX+i_gen + 256b path_hash + 256b digest) */
     const pqvf_pack_entry_t *cached_leaf = vc
         ? pqvf_vcache_get_pack_entry(vc, tag.pack_id, tag.tier, tag.entry_idx)
         : NULL;
     if (cached_leaf) {
-        if (!verify_leaf_binding(cached_leaf, &st, i_gen, cur_meta128, cur_digest)) {
+        if (!verify_leaf_binding(cached_leaf, &st, i_gen, cur_path256, cur_digest)) {
             res.status = PQVF_ERR_MERKLE_MISMATCH;
-            res.elapsed_us = (double)(pqvf_now_ns() - t0) / 1000.0;
+            finalize_res_timing(&res, t0);
             if (res_out) *res_out = res;
             return res.status;
         }
         pqvf_vcache_insert(vc, dev, ino, ver_tag, tag.pack_id, (pqvf_algo_t)tag.algo_id,
                            (tag.tier == PQVF_TIER_STATIC_PACK));
         res.status = PQVF_OK;
-        res.elapsed_us = (double)(pqvf_now_ns() - t0) / 1000.0;
+        finalize_res_timing(&res, t0);
         if (res_out) *res_out = res;
         return PQVF_OK;
     }
@@ -400,8 +405,8 @@ pqvf_err_t pqvf_verify_file(const char *pack_dir,
     const pqvf_pack_entry_t *entries = (const pqvf_pack_entry_t *)(pbuf + sizeof(hdr));
     const uint8_t *sig_ptr = pbuf + sizeof(hdr) + entries_bytes;
 
-    /* Full 96-byte leaf binding check (raw metadata + 128-bit meta hash + 256-bit content digest) */
-    if (!verify_leaf_binding(&entries[tag.entry_idx], &st, i_gen, cur_meta128, cur_digest)) {
+    /* Full 96-byte leaf binding check (raw POSIX+i_gen + 256-bit path_hash + 256-bit content digest) */
+    if (!verify_leaf_binding(&entries[tag.entry_idx], &st, i_gen, cur_path256, cur_digest)) {
         free(pbuf);
         res.status = PQVF_ERR_MERKLE_MISMATCH;
         if (res_out) *res_out = res;
@@ -450,7 +455,7 @@ pqvf_err_t pqvf_verify_file(const char *pack_dir,
 
     free(pbuf);
     res.status = PQVF_OK;
-    res.elapsed_us = (double)(pqvf_now_ns() - t0) / 1000.0;
+    finalize_res_timing(&res, t0);
     if (res_out) *res_out = res;
     return PQVF_OK;
 }

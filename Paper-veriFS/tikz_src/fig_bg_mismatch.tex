@@ -46,7 +46,7 @@
     {\textbf{\color{cRed}Mismatch \#2: 4~KB External Block}\\\scriptsize ML-DSA-44/65: +4~KB random block/file\\\scriptsize\textbf{ML-DSA-87 / SLH-DSA / IMA+EVM:}\\\scriptsize\textbf{\color{cRed}100\% \texttt{ENOSPC} Failure (\texttt{errno 28})}};
 
 \node[box, fill=bgOrange, draw=cOrange, minimum width=4.8cm, minimum height=1.25cm] (eainode) at (10.6, 0.0)
-    {\textbf{\texttt{ext4 ea\_inode} Fallback}\\\scriptsize +1 hidden inode + 2$\times$4~KB blocks / file\\\scriptsize High entropy $\Rightarrow$ 0\% dedup, 25.8~MB WAF\\\scriptsize (\texttt{F2FS} lacks \texttt{ea\_inode} entirely)};
+    {\textbf{\texttt{ext4 ea\_inode} Fallback}\\\scriptsize +1 hidden inode + 2$\times$4~KB blocks / file\\\scriptsize High entropy $\Rightarrow$ 0\% dedup, 17.5~MB WAF\\\scriptsize (\texttt{F2FS} lacks \texttt{ea\_inode} entirely)};
 
 % Badges cleanly anchored to top-left corners
 \node[badge] at (cpu.north west) {1};

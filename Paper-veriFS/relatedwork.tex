@@ -3,7 +3,7 @@
 
 \subsection{Post-Quantum Cryptography for Edge Systems and Operating Systems}
 
-Following NIST's post-quantum standardization~\cite{alagic2022status, nist_fips204, nist_fips205}, numerous studies have benchmarked and optimized post-quantum primitives across TLS handshakes, X.509 certificate chains, hybrid combiners, and embedded ARM processors~\cite{stebila2016post, kampanakis2018pqx509, paquin2020benchmarking, sikeridis2020pqtls, rfc9794, kanniwischer2019pqm4, becker2022neon}. In edge and IoT security, Sohn et al.~\cite{cmes2025edgecrypto} profiled edge post-quantum cryptographic execution phases and memory footprints, while \texttt{CITADEL}~\cite{citadel2026} introduced context-aware offloading of post-quantum operations for resource-constrained IoT nodes. Closest to our work in OS integrity, Wiesb\"ock et al.~\cite{wiesbock2025pqcima} developed \texttt{PQC-IMA}, integrating Dilithium, Falcon, and SPHINCS+ into Linux IMA and evaluating disk usage and startup latency inside x86 QEMU virtual machines; most recently, upstream Linux kernel~7.2 merged native \texttt{ML-DSA} (\texttt{sigv3}) signature support directly into mainline IMA/EVM~\cite{linux72_ima_mldsa}.
+Following NIST's post-quantum standardization~\cite{alagic2022status, nist_fips204, nist_fips205}, numerous studies have benchmarked and optimized post-quantum primitives across TLS handshakes, X.509 certificate chains, hybrid combiners, and embedded ARM processors~\cite{stebila2016post, kampanakis2018pqx509, paquin2020benchmarking, sikeridis2020pqtls, rfc9794, kanniwischer2019pqm4, becker2022neon}. In edge and IoT security, Sohn et al.~\cite{cmes2025edgecrypto} profiled classical edge cryptographic execution phases (AES, ChaCha20, ECC, and RSA) and memory footprints, while \texttt{CITADEL}~\cite{citadel2026} introduced context-aware offloading of post-quantum operations for resource-constrained IoT nodes. Closest to our work in OS integrity, Wiesb\"ock et al.~\cite{wiesbock2025pqcima} developed \texttt{PQC-IMA}, integrating Dilithium, Falcon, and SPHINCS+ into Linux IMA and evaluating disk usage and startup latency inside x86 QEMU virtual machines; most recently, upstream Linux kernel~7.2 merged native \texttt{ML-DSA} (\texttt{sigv3}) signature support directly into mainline IMA/EVM~\cite{linux72_ima_mldsa}.
 
 Our work is in line with these studies in advancing practical post-quantum security on resource-constrained devices. However, our study distinguishes itself by targeting \emph{data-at-rest Linux filesystem integrity on real ARM64 flash hardware}, uncovering and resolving the Cortex-A76 \texttt{SHA-2}/\texttt{SHA-3} asymmetry, \texttt{ext4} \texttt{ENOSPC}/\texttt{ea\_inode} random flash write amplification, and VFS \texttt{iint} eviction storms left unaddressed by x86 VM prototypes, mainline per-file \texttt{sigv3}, and communication-offloading frameworks.
 
@@ -30,12 +30,12 @@ Our study shares the principle of aligning metadata persistence with underlying 
 \textbf{System} & \textbf{FIPS 204/205} & \textbf{0 Ext. \texttt{xattr}} & \textbf{No \texttt{ENOSPC}} & \textbf{Eviction-} & \textbf{Mutable / Low-WAF} & \textbf{POSIX Meta} \\
  & \textbf{PQC Support} & \textbf{Blocks} & \textbf{on Default \texttt{ext4}} & \textbf{Resilient} & \textbf{Incremental OTA} & \textbf{(EVM) Prot.} \\
 \midrule
-Linux IMA/EVM~\cite{sailer2004design}      & \xmark & \xmark & \xmark & \xmark & \cmark (High WAF) & \cmark \\
-\texttt{PQC-IMA} / 7.2 \texttt{sigv3}~\cite{wiesbock2025pqcima, linux72_ima_mldsa} & \cmark & \xmark & \xmark & \xmark & \xmark (25.8~MB WAF) & Partial \\
+Linux IMA/EVM~\cite{sailer2004design}      & \xmark & \xmark & \xmark & \xmark & Mutable (High WAF) & \cmark \\
+\texttt{PQC-IMA} / 7.2 \texttt{sigv3}~\cite{wiesbock2025pqcima, linux72_ima_mldsa} & \cmark & \xmark & \xmark & \xmark & Mutable (17.5~MB WAF) & Partial \\
 Native \texttt{fs-verity}~\cite{linux_fsverity} & Partial (per-file) & \cmark (post-EOF) & \cmark & \xmark & \xmark (Read-only) & \xmark \\
 \texttt{dm-verity} / IPE~\cite{linux_dmverity, linux_ipe} & Partial & \cmark & \cmark & \cmark & \xmark (Read-only) & \xmark \\
 \texttt{DIGLIM}~\cite{sassu2021diglim}     & Partial & \cmark & \cmark & \cmark (High RAM) & Per-package only & \xmark \\
-\textbf{\texttt{PQ-VeriFS} (Ours)}         & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark (Fixed RAM)} & \textbf{\cmark (Dual-Tier)} & \textbf{Core POSIX} \\
+\textbf{\texttt{PQ-VeriFS} (Ours)}         & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark} & \textbf{\cmark (Fixed RAM)} & \textbf{\cmark (Dual-Tier, Low WAF)} & \textbf{Core POSIX} \\
 \bottomrule
 \end{tabular}}
 \end{table}

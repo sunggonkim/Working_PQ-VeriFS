@@ -18,7 +18,7 @@ uint32_t pqvf_get_inode_gen(const char *path) {
     return (uint32_t)gen;
 }
 
-void pqvf_compute_evm_hash128(const struct stat *st, uint32_t i_gen, uint8_t out[PQVF_META_HASH_SIZE]) {
+uint64_t pqvf_compute_evm_prefix64(const struct stat *st, uint32_t i_gen) {
     struct __attribute__((packed)) {
         uint64_t ino;
         uint64_t size;
@@ -36,19 +36,13 @@ void pqvf_compute_evm_hash128(const struct stat *st, uint32_t i_gen, uint8_t out
 
     uint8_t h[PQVF_HASH_SIZE];
     pqvf_sha256_buf((const uint8_t *)&meta, sizeof(meta), h);
-    memcpy(out, h, PQVF_META_HASH_SIZE);
-}
-
-uint64_t pqvf_evm_prefix64(const uint8_t meta_hash[PQVF_META_HASH_SIZE]) {
     uint64_t out = 0;
-    memcpy(&out, meta_hash, sizeof(out));
+    memcpy(&out, h, sizeof(out));
     return out;
 }
 
-void pqvf_hash_path128(const char *path, uint8_t out[PQVF_META_HASH_SIZE]) {
-    uint8_t h[PQVF_HASH_SIZE];
-    pqvf_sha256_buf((const uint8_t *)path, strlen(path), h);
-    memcpy(out, h, PQVF_META_HASH_SIZE);
+void pqvf_hash_path256(const char *path, uint8_t out[PQVF_HASH_SIZE]) {
+    pqvf_sha256_buf((const uint8_t *)path, strlen(path), out);
 }
 
 uint32_t pqvf_tag_compute_crc(const pqvf_inline_tag_t *tag) {

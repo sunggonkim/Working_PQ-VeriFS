@@ -3,7 +3,7 @@
 `PQ-VeriFS` is a post-quantum Linux file integrity verification system co-designed for flash-backed, memory-constrained ARM64 edge devices (e.g., Raspberry Pi 5). It resolves three architectural mismatches introduced when replacing classical ECDSA/RSA signatures with NIST FIPS 204 (`ML-DSA`) and FIPS 205 (`SLH-DSA`) signatures in Linux IMA/EVM and `fs-verity`:
 
 1. **Inline-Pinned 64-Byte Binding Tags (`src/xattr_tag.c`)**: Stores a compact **64-byte** packed binding tag (`pqvf_inline_tag_t`) under `security.bpf.pqvf` (8-byte suffix after `security.` compression = **96/96 B exact inline** inside a 256-byte `ext4` inode), satisfying kernel `bpf_get_file_xattr()` prefix rules while completely eliminating per-file external 4 KB `xattr` blocks, hidden `ea_inode` allocations, and `ENOSPC` failures on default `ext4`.
-2. **Flash-Aligned Dual-Tier Sequential Signature Packs (`src/sig_pack.c`, `src/merkle.c`)**: Aggregates co-accessed static files into 4 KB page-aligned append-only Merkle packs with hardened **96-byte leaf entries** (raw POSIX fields, `FS_IOC_GETVERSION` `i_gen`, 128-bit `evm_meta_hash`, 128-bit `path_hash`, and 256-bit digest) signed with **one** amortized PQC/Hybrid signature, while routing mutable/dynamic edge files to crash-safe append-only log slots (`fdatasync` + atomic `rename`).
+2. **Flash-Aligned Dual-Tier Sequential Signature Packs (`src/sig_pack.c`, `src/merkle.c`)**: Aggregates co-accessed static files into 4 KB page-aligned append-only Merkle packs with hardened **96-byte leaf entries** (raw POSIX fields, `FS_IOC_GETVERSION` `i_gen`, full 256-bit `path_hash[32]`, and full 256-bit `digest[32]`) signed with **one** amortized PQC/Hybrid signature, while routing mutable/dynamic edge files to crash-safe append-only log slots (`fdatasync` + atomic `rename`).
 3. **Eviction-Resilient Working-Set Verification Cache & eBPF LSM (`src/vcache.c`, `bpf/pqverifs_lsm.bpf.c`)**: Decouples verified integrity state from Linux VFS inode cache (`integrity_iint_cache`) shrinker pressure using compact 32-byte slots (~3.2 MB for 100,000 files) with adaptive `eBWS` working-set frequency pinning (8-way in user space; 4-way `BPF_MAP_TYPE_ARRAY` in the Linux 7.0+/7.2+ eBPF LSM prototype) and immediate invalidation on write/metadata/rename/unlink/unmount hooks.
 
 ## Supported Signature Algorithms (OpenSSL 3.5+ Native FIPS 204/205)
@@ -30,7 +30,7 @@ PQ-veriFS/
 │   ├── sig_pack.c                # Dual-tier flash-aligned sequential pack manager & verifier
 │   └── pqverifs_cli.c            # Command-line utility
 ├── bpf/pqverifs_lsm.bpf.c        # Linux 7.0+/7.2+ eBPF LSM prototype (4-way BPF_MAP_TYPE_ARRAY eBWS)
-├── tests/test_pqverifs.c         # 23 functional, tamper-detection & oversubscribed eBWS-vs-LRU tests
+├── tests/test_pqverifs.c         # 24 functional, tamper-detection (incl. 256-bit path_hash) & cache tests
 ├── benchmarks/bench_rigorous.c   # 7-experiment Raspberry Pi 5 physical microSD (dio=1) benchmark suite
 ├── scripts/run_real_experiments.sh # Direct-I/O loopback setup on /dev/mmcblk0p2 @ locked 2.4 GHz
 └── results/rigorous/             # Measured CSV outputs
@@ -40,6 +40,6 @@ PQ-veriFS/
 
 ```bash
 make all                                # Builds pqverifs, test_pqverifs, bench_suite, bench_rigorous
-make test                               # Runs all 23 functional, security & cache tests
+make test                               # Runs all 24 functional, security & cache tests
 sudo ./scripts/run_real_experiments.sh  # Runs 7-experiment physical microSD (dio=1, 2.4 GHz) suite
 ```

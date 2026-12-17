@@ -40,7 +40,7 @@
 \node[anchor=west, font=\small\bfseries, text=cNavy] at (0, 2.35) {(b) 4~KB Flash-Aligned Sequential Pack (\texttt{pack\_NNNNNN.pqpk}, $B=64$ \texttt{ML-DSA-87} = 12~KB, 192~B/file)};
 
 \node[field, fill=cNavy!15, draw=cNavy, minimum width=1.90cm, anchor=west] (ph) at (0.00, 1.55) {\textbf{Pack Header}\\\tiny 64~B (root, crc32)};
-\node[field, fill=cBlue!14, draw=cBlue, minimum width=5.70cm, anchor=west] (pe) at (1.90, 1.55) {\textbf{$B$ Hardened Leaf Entries ($96B$~B)}\\\tiny 96~B: \texttt{(ino,size,uid,gid,mode,i\_gen,meta128,path128,dig[32])}};
+\node[field, fill=cBlue!14, draw=cBlue, minimum width=5.70cm, anchor=west] (pe) at (1.90, 1.55) {\textbf{$B$ Hardened Leaf Entries ($96B$~B)}\\\tiny 96~B: \texttt{(ino,size,uid,gid,mode,i\_gen,path256[32],dig[32])}};
 \node[field, fill=cPurple!18, draw=cPurple, minimum width=4.65cm, anchor=west] (ps) at (7.60, 1.55) {\textbf{1$\times$ Amortized PQC / Hybrid Sig.}\\\tiny ML-DSA-87: 4,627~B $|$ SLH-128s: 7,856~B};
 \node[field, fill=black!6, minimum width=1.75cm, anchor=west] (pp) at (12.25, 1.55) {\scriptsize Zero Pad\\\tiny to 4~KB page};
 

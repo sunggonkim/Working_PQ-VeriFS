@@ -31,10 +31,10 @@
     ybar,
     bar width=20pt,
     bar shift=0pt,
-    ymin=0, ymax=700,
+    ymin=0, ymax=760,
     ytick={0,150,300,450,600},
     ylabel={Cold Startup Time (ms)},
-    xlabel={256 Real RPi~OS Files (19.67~MiB, \texttt{dio=1}, 10 Trials)},
+    xlabel={256 Real RPi~OS Files (19.67~MiB, \texttt{dio=1}, 30 Paired Trials)},
     symbolic x coords={Vanilla,PQC-IMA,PQVF-Cold,PQVF-Warm},
     xticklabels={Vanilla,PQC-IMA,\shortstack{PQVF\\(Cold)},\shortstack{PQVF\\(ERVC)}},
     xtick={Vanilla,PQC-IMA,PQVF-Cold,PQVF-Warm},
@@ -43,20 +43,20 @@
 ]
 \addplot[fill=cGray,  draw=black, line width=0.7pt,
          error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
-    coordinates {(Vanilla, 329.26) +- (0, 69.83)};
+    coordinates {(Vanilla, 321.56) +- (0, 38.02)};
 \addplot[fill=cRed,   draw=black, line width=0.7pt,
          error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
-    coordinates {(PQC-IMA, 567.33) +- (0, 32.21)};
+    coordinates {(PQC-IMA, 610.73) +- (0, 69.87)};
 \addplot[fill=cBlue,  draw=black, line width=0.7pt,
          error bars/.cd, y dir=both, y explicit, error bar style={line width=0.7pt, black}]
-    coordinates {(PQVF-Cold, 346.06) +- (0, 50.70)};
+    coordinates {(PQVF-Cold, 329.11) +- (0, 32.45)};
 \addplot[fill=cGreen, draw=black, line width=0.7pt]
-    coordinates {(PQVF-Warm, 0.41)};
+    coordinates {(PQVF-Warm, 0.40)};
 
-\node[font=\tiny\bfseries, fill=white, inner sep=0.8pt] at (axis cs:Vanilla,   432) {329~ms};
-\node[font=\tiny\bfseries, text=cRed, fill=white, inner sep=0.8pt] at (axis cs:PQC-IMA,   635) {567~ms};
-\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.8pt] at (axis cs:PQVF-Cold, 432) {346~ms (\textbf{1.64$\times$})};
-\node[font=\tiny\bfseries, text=cGreen] at (axis cs:PQVF-Warm, 40) {0.41~ms};
+\node[font=\tiny\bfseries, fill=white, inner sep=0.8pt] at (axis cs:Vanilla,   395) {322~ms};
+\node[font=\tiny\bfseries, text=cRed, fill=white, inner sep=0.8pt] at (axis cs:PQC-IMA,   715) {611~ms};
+\node[font=\tiny\bfseries, text=cBlue, fill=white, inner sep=0.8pt] at (axis cs:PQVF-Cold, 405) {329~ms (\textbf{1.86$\times$})};
+\node[font=\tiny\bfseries, text=cGreen] at (axis cs:PQVF-Warm, 42) {0.40~ms};
 
 % Panel (b): FAIR SYMMETRIC Sustained Throughput (BOTH 0%-Cache AND 75%-Cache!)
 \nextgroupplot[
@@ -76,15 +76,15 @@
     legend image code/.code={\draw[#1, line width=0.6pt] (0cm,-0.08cm) rectangle (0.20cm,0.12cm);},
 ]
 \addplot[fill=cRed, draw=black, line width=0.7pt]
-    coordinates {(ZeroCache, 1.469) (Reset75, 6.595)};
+    coordinates {(ZeroCache, 1.449) (Reset75, 6.599)};
 \addplot[fill=cGreen, draw=black, line width=0.7pt]
-    coordinates {(ZeroCache, 12.165) (Reset75, 46.137)};
-\legend{PQC-IMA (ML-DSA-87), PQ-VeriFS (ML-DSA-87, $B{=}64$)}
+    coordinates {(ZeroCache, 11.961) (Reset75, 46.536)};
+\legend{PQC-IMA (ML-DSA-87), {PQ-VeriFS (ML-DSA-87, $B{=}64$)}}
 
-\node[font=\tiny\bfseries, text=cRed, xshift=-11pt] at (axis cs:ZeroCache, 4.4) {1.5k};
-\node[font=\tiny\bfseries, text=cGreen, xshift=11pt] at (axis cs:ZeroCache, 15.8) {12.2k (\textbf{8.28$\times$})};
+\node[font=\tiny\bfseries, text=cRed, xshift=-11pt] at (axis cs:ZeroCache, 4.4) {1.4k};
+\node[font=\tiny\bfseries, text=cGreen, xshift=11pt] at (axis cs:ZeroCache, 15.8) {12.0k (\textbf{8.25$\times$})};
 \node[font=\tiny\bfseries, text=cRed, xshift=-11pt] at (axis cs:Reset75, 10.0) {6.6k};
-\node[font=\tiny\bfseries, text=cGreen, xshift=11pt] at (axis cs:Reset75, 50.0) {46.1k (\textbf{7.00$\times$})};
+\node[font=\tiny\bfseries, text=cGreen, xshift=11pt] at (axis cs:Reset75, 50.4) {46.5k (\textbf{7.05$\times$})};
 
 \end{groupplot}
 \end{tikzpicture}

@@ -193,6 +193,15 @@ static void test_inline_xattr_and_pack(void) {
     err = pqvf_verify_file(pack_dir, bigpath, PQVF_XATTR_NAME_USER, kp, &vc, false, &vr);
     CHECK(err == PQVF_OK, "T6b: Dynamic fs-verity file verified cleanly");
 
+    /* T6c: Cross-file rename / path-swap detection via full 256-bit path_hash[32] */
+    char moved_path[280];
+    snprintf(moved_path, sizeof(moved_path), "%s/files/model_chunk_renamed.bin", dir);
+    assert(rename(bigpath, moved_path) == 0);
+    pqvf_vcache_clear(&vc);
+    err = pqvf_verify_file(pack_dir, moved_path, PQVF_XATTR_NAME_USER, kp, &vc, false, &vr);
+    CHECK(err == PQVF_ERR_MERKLE_MISMATCH, "T6c: Detects file rename/path-swap via 256-bit leaf path_hash");
+    assert(rename(moved_path, bigpath) == 0);
+
     /* T7: Oversubscribed ERVC policy comparison (eBWS vs Pure LRU under cold scan pollution) */
     pqvf_vcache_t vc_ebws, vc_lru;
     assert(pqvf_vcache_init_ex(&vc_ebws, 64, PQVF_EVICT_EBWS) == PQVF_OK);

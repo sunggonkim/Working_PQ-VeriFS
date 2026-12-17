@@ -105,9 +105,10 @@ _Static_assert(sizeof(pqvf_inline_tag_t) == 64, "pqvf_inline_tag_t must be exact
 
 /*
  * Pack Entry stored sequentially inside a flash-aligned signature pack (96 bytes).
- * Contains raw POSIX metadata (ino, size, uid, gid, mode, i_gen) plus 128-bit
- * metadata/path digests and 256-bit content digest, hashed under 256-bit SHA-256
- * Merkle leaves to avoid 64-bit birthday/Grover weakest-link vulnerabilities.
+ * Contains raw POSIX metadata (ino, size, uid, gid, mode, i_gen = 32B) plus full
+ * 256-bit path_hash (32B) and full 256-bit content digest (32B), eliminating all
+ * truncated hashes in the Merkle leaf (128-bit classical collision / Grover quantum
+ * preimage resistance across every authenticated leaf field).
  */
 typedef struct __attribute__((packed)) {
     uint64_t ino;                            /*  8B: File inode number */
@@ -116,9 +117,8 @@ typedef struct __attribute__((packed)) {
     uint32_t gid;                            /*  4B: Owner GID */
     uint32_t mode;                           /*  4B: File permission bits */
     uint32_t i_gen;                          /*  4B: Inode generation (FS_IOC_GETVERSION) */
-    uint8_t  evm_meta_hash[PQVF_META_HASH_SIZE]; /* 16B: 128-bit metadata digest */
-    uint8_t  path_hash[PQVF_META_HASH_SIZE];     /* 16B: 128-bit path digest */
-    uint8_t  digest[PQVF_HASH_SIZE];         /* 32B: 256-bit file SHA-256 / fs-verity root */
+    uint8_t  path_hash[PQVF_HASH_SIZE];      /* 32B: Full 256-bit SHA-256 canonical path digest */
+    uint8_t  digest[PQVF_HASH_SIZE];         /* 32B: Full 256-bit file SHA-256 / fs-verity root */
 } pqvf_pack_entry_t;
 
 _Static_assert(sizeof(pqvf_pack_entry_t) == 96, "pqvf_pack_entry_t must be exactly 96 bytes");
@@ -220,6 +220,7 @@ typedef struct {
     double pack_io_us;
     double merkle_us;
     double pqc_us;
+    double meta_vfs_us;
     double elapsed_us;
 } pqvf_verify_result_t;
 
@@ -267,9 +268,8 @@ pqvf_err_t pqvf_merkle_verify_entry(const pqvf_pack_entry_t *entries, uint32_t n
  * ============================================================================ */
 
 uint32_t pqvf_get_inode_gen(const char *path);
-void pqvf_compute_evm_hash128(const struct stat *st, uint32_t i_gen, uint8_t out[PQVF_META_HASH_SIZE]);
-uint64_t pqvf_evm_prefix64(const uint8_t meta_hash[PQVF_META_HASH_SIZE]);
-void pqvf_hash_path128(const char *path, uint8_t out[PQVF_META_HASH_SIZE]);
+uint64_t pqvf_compute_evm_prefix64(const struct stat *st, uint32_t i_gen);
+void pqvf_hash_path256(const char *path, uint8_t out[PQVF_HASH_SIZE]);
 uint32_t pqvf_tag_compute_crc(const pqvf_inline_tag_t *tag);
 pqvf_err_t pqvf_tag_write(const char *path, const char *xattr_name, const pqvf_inline_tag_t *tag);
 pqvf_err_t pqvf_tag_read(const char *path, const char *xattr_name, pqvf_inline_tag_t *tag_out);

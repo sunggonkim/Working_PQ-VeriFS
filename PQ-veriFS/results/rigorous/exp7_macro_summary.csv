@@ -1,2 +1,2 @@
-nfiles,total_mb,van_cold_ms,van_cold_std,ima_cold_ms,ima_cold_std,pq_cold_ms,pq_cold_std,pq_warm_ms,cold_speedup,ima0_fps,pq0_fps,gain0,ima75_fps,pq75_fps,gain75
-256,19.67,329.26,69.83,567.33,32.21,346.06,50.70,0.41,1.64,1469.0,12165.0,8.28,6594.8,46136.6,7.00
+nfiles,total_mb,van_cold_ms,van_cold_std,van_med,van_q1,van_q3,ima_cold_ms,ima_cold_std,ima_med,ima_q1,ima_q3,ima_delta_med,ima_delta_q1,ima_delta_q3,pq_cold_ms,pq_cold_std,pq_med,pq_q1,pq_q3,pq_delta_med,pq_delta_q1,pq_delta_q3,pq_warm_ms,cold_speedup,cold_speedup_med,ima0_fps,pq0_fps,gain0,ima75_fps,pq75_fps,gain75
+256,19.67,321.56,38.02,302.67,297.78,337.16,610.73,69.87,591.18,567.35,627.38,272.03,254.39,326.16,329.11,32.45,316.89,312.04,331.40,12.94,-18.45,20.70,0.40,1.86,1.87,1449.0,11961.0,8.25,6599.2,46535.6,7.05
